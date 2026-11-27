@@ -1,8 +1,9 @@
-import { Search, Settings2, Bell, Moon, Hourglass } from "lucide-react";
+import { Search, Settings2, Bell, Moon, Hourglass, Download, WifiOff } from "lucide-react";
+import { activeUser, useSystem } from "../lib/system";
 import { useEffect, useState } from "react";
 import { nightActive, PLAYED_TODAY, useSettings } from "../lib/settings";
 
-export const TOP_ITEMS = ["games", "media", "search", "settings", "profile"] as const;
+export const TOP_ITEMS = ["games", "media", "search", "downloads", "notifications", "settings", "profile"] as const;
 export type TopItem = (typeof TOP_ITEMS)[number];
 
 function Clock() {
@@ -16,6 +17,10 @@ function Clock() {
 
 /** PS5-style top bar: content switch on the left, system actions on the right. */
 export function TopBar({ section, focus, visible = true, onPick }: { section: "games" | "media"; focus: TopItem | null; visible?: boolean; onPick?: (i: TopItem) => void }) {
+  const sys = useSystem();
+  const user = activeUser();
+  const unread = sys.notices.filter((n) => !n.read).length;
+  const dl = sys.downloads[0];
   const tab = (id: "games" | "media", label: string) => (
     <button
       onClick={() => onPick?.(id)}
@@ -44,12 +49,30 @@ export function TopBar({ section, focus, visible = true, onPick }: { section: "g
       <div className="flex items-center gap-4">
         <StatusChips />
         {icon("search", <Search size={26} strokeWidth={1.8} />)}
+        {icon(
+          "downloads",
+          <span className="relative flex items-center justify-center">
+            {dl && !dl.paused && sys.online && (
+              <svg width="44" height="44" className="absolute -rotate-90">
+                <circle cx="22" cy="22" r="19" fill="none" stroke="rgba(255,255,255,.15)" strokeWidth="2.5" />
+                <circle cx="22" cy="22" r="19" fill="none" stroke="var(--glow)" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={119.4} strokeDashoffset={119.4 * (1 - dl.done)} />
+              </svg>
+            )}
+            <Download size={22} strokeWidth={1.8} />
+          </span>,
+        )}
+        {icon(
+          "notifications",
+          <span className="relative">
+            <Bell size={24} strokeWidth={1.8} />
+            {unread > 0 && <span className="absolute -right-2.5 -top-2 flex h-[20px] min-w-[20px] items-center justify-center rounded-full px-1 text-[12px] font-bold text-black" style={{ background: "var(--glow)" }}>{unread}</span>}
+          </span>,
+        )}
         {icon("settings", <Settings2 size={26} strokeWidth={1.8} />)}
-        <span className="mx-1 text-white/60"><Bell size={22} strokeWidth={1.8} /></span>
         {icon(
           "profile",
-          <span className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-[18px] font-semibold" style={{ background: "linear-gradient(135deg, #5b8def, #9b6bff)" }}>
-            玩
+          <span className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-[18px] font-semibold" style={{ background: user.color }}>
+            {user.name.slice(0, 1)}
           </span>,
         )}
         <span className="ml-3"><Clock /></span>
@@ -60,12 +83,19 @@ export function TopBar({ section, focus, visible = true, onPick }: { section: "g
 
 function StatusChips() {
   const { s } = useSettings();
+  const sys = useSystem();
   const night = nightActive(s);
+  const limit = activeUser().child ? 60 : s.dailyLimit;
   return (
     <>
-      {s.dailyLimit > 0 && (
+      {!sys.online && (
         <span className="mr-2 flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-[16px] text-white/85 backdrop-blur">
-          <Hourglass size={17} /> 今日剩余 {s.dailyLimit - PLAYED_TODAY} 分钟
+          <WifiOff size={17} /> 离线
+        </span>
+      )}
+      {limit > 0 && (
+        <span className="mr-2 flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-[16px] text-white/85 backdrop-blur">
+          <Hourglass size={17} /> 今日剩余 {limit - PLAYED_TODAY} 分钟
         </span>
       )}
       {night && (

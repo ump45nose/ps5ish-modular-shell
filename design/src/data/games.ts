@@ -52,7 +52,18 @@ export interface Game {
   modes: string[];
   publisher: string;
   accent: string;
+  source: Source;
+  needsKbm: boolean;
+  dlcCount: number;
+  sizeGB: number;
+  news: { title: string; date: string; body: string }[];
 }
+
+export type Source = "steam" | "local" | "epic" | "xbox";
+export const SOURCE_NAME: Record<Source, string> = { steam: "Steam", local: "本地", epic: "Epic", xbox: "Xbox" };
+// Sample source assignment for the prototype (art still comes from Steam).
+const SOURCES: Record<number, Source> = { 3450310: "local", 1174180: "epic", 1145350: "epic", 1030300: "xbox" };
+const NEEDS_KBM = new Set([3450310, 529340, 1158310]);
 
 export const MONTHS = ["10月", "11月", "12月", "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月"];
 // Calendar for the 12 months shown in the archive (2025-10 … 2026-09).
@@ -60,14 +71,14 @@ export const MONTH_YM = MONTHS.map((_, i) => (i < 3 ? `2025-${10 + i}` : `2026-$
 
 const CDN = "https://cdn.cloudflare.steamstatic.com/steam/apps";
 
-// Library state mirrors the owner's real Playnite notes where they exist (BF6 43/53, Ronin 45/51, CK3 130/…).
-const EXTRA: Record<number, Partial<Game> & { earned: number; hours: number; last: string; rank: number; themeTitle: string; source?: string }> = {
+// Library state mirrors the owner's real library notes where they exist (BF6 43/53, Ronin 45/51, CK3 130/…).
+const EXTRA: Record<number, Partial<Game> & { earned: number; hours: number; last: string; rank: number; themeTitle: string; musicSource?: string }> = {
   2807960: { earned: 43, hours: 126, last: "今天", rank: 0, themeTitle: "Battlefield 6 · Main Theme", installed: true, favorite: true },
   1340990: { earned: 45, hours: 88, last: "昨天", rank: 1, themeTitle: "Rise of the Ronin · 浪人之路", installed: true, favorite: true },
-  3450310: { earned: 0, hours: 41, last: "2 天前", rank: 2, themeTitle: "Europa Universalis V · Main Menu", source: "本地官方原声 · 已安装游戏目录", installed: true },
+  3450310: { earned: 0, hours: 41, last: "2 天前", rank: 2, themeTitle: "Europa Universalis V · Main Menu", musicSource: "本地官方原声 · 已安装游戏目录", installed: true },
   2868840: { earned: 0, hours: 12, last: "3 天前", rank: 3, themeTitle: "Slay the Spire 2 · Title", installed: true },
   1158310: { earned: 130, hours: 412, last: "5 天前", rank: 4, themeTitle: "Crusader Kings III · Main Theme", installed: true, favorite: true },
-  529340: { earned: 24, hours: 97, last: "1 周前", rank: 5, themeTitle: "Victoria 3 · Main Menu", source: "本地官方原声 · 已安装游戏目录", installed: true },
+  529340: { earned: 24, hours: 97, last: "1 周前", rank: 5, themeTitle: "Victoria 3 · Main Menu", musicSource: "本地官方原声 · 已安装游戏目录", installed: true },
   2215430: { earned: 76, hours: 64, last: "1 周前", rank: 6, themeTitle: "Ghost of Tsushima · 境井仁", installed: true, favorite: true },
   1245620: { earned: 42, hours: 168, last: "2 周前", rank: 7, themeTitle: "ELDEN RING · Main Theme", installed: true, favorite: true },
   2358720: { earned: 61, hours: 73, last: "3 周前", rank: 8, themeTitle: "黑神话：悟空 · 云宫迅音", installed: true },
@@ -174,7 +185,7 @@ export const GAMES: Game[] = raw
       lastPlayedRank: x.rank,
       theme: {
         title: x.themeTitle,
-        source: x.source ?? "官方频道 · 已核验归属",
+        source: x.musicSource ?? "官方频道 · 已核验归属",
         tracks: [x.themeTitle, "主菜单 · Ambient", "预告原声 · Trailer Mix"],
       },
       tone: TONES[x.rank % TONES.length],
@@ -195,6 +206,11 @@ export const GAMES: Game[] = raw
       modes: (g as { modes?: string[] }).modes ?? [],
       publisher: (g as { publisher?: string }).publisher ?? "",
       accent: (g as { accent?: string }).accent ?? "#9fc7ff",
+      source: SOURCES[g.appid] ?? "steam",
+      needsKbm: NEEDS_KBM.has(g.appid),
+      dlcCount: (g as { dlcCount?: number }).dlcCount ?? 0,
+      sizeGB: (g as { sizeGB?: number | null }).sizeGB ?? 20,
+      news: (g as { news?: Game["news"] }).news ?? [],
     } satisfies Game;
   })
   .sort((a, b) => a.lastPlayedRank - b.lastPlayedRank);
@@ -221,3 +237,59 @@ export function recentTrophies(games: Game[]) {
     .flatMap((g) => g.trophies.filter((t) => t.earned && t.date).map((t) => ({ t, g })))
     .sort((a, b) => (b.t.date === "刚刚" ? 1 : 0) - (a.t.date === "刚刚" ? 1 : 0) || (b.t.date ?? "").localeCompare(a.t.date ?? ""));
 }
+
+/** Minimal game record for a locally added title; art is matched from a store listing. */
+export function localGame(artAppid: number, name: string, accent = "#9fc7ff"): Game {
+  const cdn = `${CDN}/${artAppid}`;
+  return {
+    appid: artAppid,
+    name,
+    short: "通过“添加本地游戏”加入。简介、类型与评分可在匹配素材时一并补全。",
+    developer: "本地游戏",
+    genres: ["本地"],
+    release: "—",
+    cover: [`${cdn}/library_600x900.jpg`],
+    hero: [`${cdn}/library_hero.jpg`],
+    logo: `${cdn}/logo.png`,
+    screens: [`${cdn}/library_hero.jpg`],
+    movies: [],
+    achTotal: 0,
+    earned: 0,
+    tiers: { platinum: { earned: 0, total: 0 }, gold: { earned: 0, total: 0 }, silver: { earned: 0, total: 0 }, bronze: { earned: 0, total: 0 } },
+    trophies: [],
+    installed: true,
+    favorite: false,
+    hours: 0,
+    lastPlayed: "从未",
+    lastPlayedRank: 50,
+    theme: { title: "默认背景音乐", source: "默认曲目", tracks: ["默认背景音乐"] },
+    tone: 196,
+    week: Array(14).fill(0),
+    months: MONTHS.map((label) => ({ label, hours: 0 })),
+    sessions: 0,
+    longest: 0,
+    firstPlayed: "—",
+    hoursOfDay: Array(24).fill(0),
+    metacritic: null,
+    controller: false,
+    zh: false,
+    zhAudio: false,
+    age: 0,
+    modes: [],
+    publisher: "",
+    accent,
+    source: "local",
+    needsKbm: false,
+    dlcCount: 0,
+    sizeGB: 2,
+    news: [],
+  };
+}
+
+/** Candidates found by the local-folder scan, with the store art they match. */
+export const LOCAL_CANDIDATES = [
+  { id: 367520, name: "Hollow Knight", path: "D:\\Games\\Hollow Knight\\hollow_knight.exe", match: 0.97, accent: "#8fb8e8" },
+  { id: 504230, name: "Celeste", path: "D:\\Games\\Celeste\\Celeste.exe", match: 0.94, accent: "#e88fb8" },
+  { id: 413150, name: "Stardew Valley", path: "E:\\绿色版\\Stardew Valley\\Stardew Valley.exe", match: 0.91, accent: "#9fdc7c" },
+  { id: 105600, name: "Terraria", path: "E:\\绿色版\\Terraria\\Terraria.exe", match: 0.72, accent: "#7cc4dc" },
+];

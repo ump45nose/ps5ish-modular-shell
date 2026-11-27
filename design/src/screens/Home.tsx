@@ -10,9 +10,11 @@ import { Spec } from "../components/Spec";
 import { useActions, useAnyInput, type Action } from "../lib/input";
 import { pad, sfx, sound } from "../lib/sound";
 import { useSettings } from "../lib/settings";
-import { hasPlatinum, type Game } from "../data/games";
+import { hasPlatinum, SOURCE_NAME, type Game } from "../data/games";
 import { store } from "../lib/store";
 import { toast } from "../lib/toast";
+import { fmtSession, system, useSystem } from "../lib/system";
+import { Dialog, Menu } from "../components/Dialog";
 import { HUB, HUB_W, HubCard, type HubKind } from "./HomeHub";
 import { CabinetPreview, GameInfo, LibraryPreview, type Stage } from "./HomeInfo";
 import type { Nav } from "../App";
@@ -30,15 +32,25 @@ type Tile = Game | "library" | "cabinet";
 
 export function Home({ games, sel, setSel, nav }: { games: Game[]; sel: number; setSel: (n: number) => void; nav: Nav }) {
   const { s } = useSettings();
+  const sys = useSystem();
+  const runningId = sys.session?.game.appid;
+  // The running game always sits first on the rail, like a suspended console title.
   const rail = useMemo<Tile[]>(() => {
     const list = [...games].sort((a, b) => (s.homeSort === "name" ? a.name.localeCompare(b.name, "zh") : a.lastPlayedRank - b.lastPlayedRank));
-    return [...list.slice(0, s.homeCount), "library", "cabinet"];
-  }, [games, s.homeCount, s.homeSort]);
+    const run = list.find((g) => g.appid === runningId) ?? sys.session?.game;
+    const rest = list.filter((g) => g.appid !== runningId);
+    return [...(run ? [run] : []), ...rest.slice(0, s.homeCount - (run ? 1 : 0)), "library", "cabinet"];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [games, s.homeCount, s.homeSort, runningId]);
   const count = rail.length;
   const idx = Math.min(sel, count - 1);
   const tile = rail[idx];
   const game: Game | undefined = typeof tile === "object" ? tile : undefined;
   const plat = game ? hasPlatinum(game) : false;
+  const isRunning = !!game && game.appid === runningId;
+  const [profileMenu, setProfileMenu] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [newsOpen, setNewsOpen] = useState(false);
 
   const [zone, setZone] = useState<Zone>("rail");
   const [topIdx, setTopIdx] = useState(0);
@@ -57,7 +69,7 @@ export function Home({ games, sel, setSel, nav }: { games: Game[]; sel: number; 
   const [gallery, setGallery] = useState<number | null>(null);
   const [slide, setSlide] = useState(0);
 
-  const actions = game ? ["play", "trailer", "more", ...(game.achTotal && s.trophySummary ? ["trophies"] : [])] : [];
+  const actions = game ? [...(isRunning ? ["resume", "close"] : ["play", "trailer"]), "more", ...(game.achTotal && s.trophySummary ? ["trophies"] : [])] : [];
   const wallpapers = game ? [game.hero[0], ...game.screens].filter(Boolean) : [];
   const slideshow = s.homeBg === "slideshow" && wallpapers.length > 1;
 
@@ -70,8 +82,8 @@ export function Home({ games, sel, setSel, nav }: { games: Game[]; sel: number; 
     setProgress(0);
     setMovie(0);
     setSlide(0);
-    if (!game) {
-      pad.stop();
+    if (!game || isRunning) {
+      pad.stop(); // a suspended game keeps the home screen silent
       return;
     }
     const t1 = window.setTimeout(() => {
@@ -85,7 +97,7 @@ export function Home({ games, sel, setSel, nav }: { games: Game[]; sel: number; 
       clearTimeout(t2);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game?.appid, s.trailerAutoplay, s.trailerDelay, s.homeBg]);
+  }, [game?.appid, s.trailerAutoplay, s.trailerDelay, s.homeBg, isRunning]);
 
   // Wallpaper slideshow: cross-fade through key art and screenshots while the theme song plays.
   useEffect(() => {
@@ -131,7 +143,7 @@ export function Home({ games, sel, setSel, nav }: { games: Game[]; sel: number; 
     if (!game) return;
     sfx.confirm();
     if (game.installed) nav.launch(game);
-    else toast.push({ kind: "info", title: "已交由 Steam 安装", body: `${game.name} · 安装进度在 Steam 客户端中显示` });
+    else toast.push({ kind: "info", title: `已加入下载队列`, body: `${game.name} · 通过 ${SOURCE_NAME[game.source]} 安装，进度见“下载与存储”` });
   };
 
   const openTile = () => {
@@ -155,7 +167,8 @@ export function Home({ games, sel, setSel, nav }: { games: Game[]; sel: number; 
     if (item === "media") nav.go("media");
     else if (item === "search") nav.go("library", { search: true });
     else if (item === "settings") nav.go("settings");
-    else if (item === "profile") nav.go("cabinet");
+    else if (item === "downloads" || item === "notifications") nav.go(item);
+    else if (item === "profile") setProfileMenu(true);
   };
 
   const MENU = game
@@ -188,9 +201,13 @@ export function Home({ games, sel, setSel, nav }: { games: Game[]; sel: number; 
     }
     if (k === "notes") nav.quick();
     if (k === "assets") (sfx.confirm(), toast.push({ kind: "info", title: "素材管理", body: "锁定 / 重新获取 / 清理 · 见设置 → 自动素材" }));
+    if (k === "config") (sfx.open(), nav.go("config", { game }));
+    if (k === "news") (sfx.open(), setNewsOpen(true));
+    if (k === "dlc") (sfx.confirm(), toast.push({ kind: "info", title: `${game.dlcCount} 个追加内容`, body: "已拥有的 DLC 随游戏自动安装；购买请在平台客户端完成" }));
   };
 
   useActions((a: Action) => {
+    if (a === "quick" || a === "power") return false;
     if (immersive) {
       setImmersive(false);
       return;
@@ -213,7 +230,6 @@ export function Home({ games, sel, setSel, nav }: { games: Game[]; sel: number; 
       if (a === "back") (sfx.back(), setMenu(null));
       return;
     }
-    if (a === "quick") return false;
     if (a === "options" && game) return (sfx.open(), setMenu(0));
     if (zone === "top") {
       if (a === "left") topIdx > 0 ? (sfx.move("left"), setTopIdx(topIdx - 1)) : sfx.edge();
@@ -252,6 +268,8 @@ export function Home({ games, sel, setSel, nav }: { games: Game[]; sel: number; 
 
   function runAction(k: string) {
     if (k === "play") launch();
+    if (k === "resume" && game) (sfx.confirm(), nav.launch(game));
+    if (k === "close") (sfx.open(), setClosing(true));
     if (k === "trailer") (sfx.confirm(), playTrailer(movie + (stage === "trailer" ? 1 : 0)));
     if (k === "more") (sfx.open(), setMenu(0));
     if (k === "trophies" && game) (sfx.open(), nav.go("trophies", { game }));
@@ -336,7 +354,12 @@ export function Home({ games, sel, setSel, nav }: { games: Game[]; sel: number; 
                         <TrophyIcon tier="platinum" size={selected ? 92 : 62} glow />
                       </div>
                     )}
-                    {tp && g && (
+                    {g && g.appid === runningId && (
+                      <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-black/60 py-1 text-[12px] font-medium backdrop-blur" style={{ fontSize: selected ? 14 : 11 }}>
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />运行中
+                      </span>
+                    )}
+                    {tp && g && g.appid !== runningId && (
                       <span className="absolute bottom-1.5 right-1.5 flex items-center justify-center rounded-full bg-black/55 backdrop-blur" style={{ width: selected ? 38 : 28, height: selected ? 38 : 28 }}>
                         <TrophyIcon tier="platinum" size={selected ? 26 : 19} glow />
                       </span>
@@ -353,7 +376,7 @@ export function Home({ games, sel, setSel, nav }: { games: Game[]; sel: number; 
                 {game ? game.name : tile === "library" ? "游戏库" : "奖杯柜"}
                 {plat && <TrophyIcon tier="platinum" size={26} glow />}
               </div>
-              <div className="mt-1 text-[16px] text-white/65">{game ? (plat ? "白金达成 · Steam" : game.installed ? "已安装 · Steam" : "未安装 · Steam") : tile === "library" ? `全部 ${games.length} 款游戏` : "全部奖杯与展柜"}</div>
+              <div className="mt-1 text-[16px] text-white/65">{game ? (isRunning ? "运行中" : plat ? `白金达成 · ${SOURCE_NAME[game.source]}` : `${game.installed ? "已安装" : "未安装"} · ${SOURCE_NAME[game.source]}`) : tile === "library" ? `全部 ${games.length} 款游戏` : "全部奖杯与展柜"}</div>
             </motion.div>
           </AnimatePresence>
           <Spec style={{ left: ANCHOR, top: TOP - 30 }}>锚点 x=96 · 选中 174px (1.5×) · 普通 116px · 间距 18 · 切换 260ms（柔和）/ 140ms（轻快）</Spec>
@@ -371,6 +394,7 @@ export function Home({ games, sel, setSel, nav }: { games: Game[]; sel: number; 
             showSummary={s.trophySummary}
             showInfo={s.homeInfo}
             inHub={inHub}
+            running={isRunning && sys.session ? fmtSession(Date.now() - sys.session.startedAt) : null}
             onAct={(k) => {
               setAct(Math.max(0, actions.indexOf(k)));
               setZone("actions");
@@ -451,6 +475,28 @@ export function Home({ games, sel, setSel, nav }: { games: Game[]; sel: number; 
             </div>
             <HintBar items={[{ g: "dpad", label: "切换" }, { g: "circle", label: "关闭" }]} />
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {profileMenu && (
+          <Menu
+            key="pm"
+            title={system.get().users.find((u) => u.id === system.get().user)?.name}
+            style={{ right: 78, top: 110 }}
+            onClose={() => setProfileMenu(false)}
+            items={[
+              { label: "奖杯柜", run: () => (setProfileMenu(false), nav.go("cabinet")) },
+              { label: "相册", run: () => (setProfileMenu(false), nav.go("captures")) },
+              { label: "切换用户", run: () => (setProfileMenu(false), nav.go("users")) },
+            ]}
+          />
+        )}
+        {closing && sys.session && (
+          <Dialog key="close" title={`关闭《${sys.session.game.name}》？`} body="未保存的进度可能会丢失。" initial={1} onCancel={() => setClosing(false)} buttons={[{ label: "关闭游戏", tone: "danger", run: () => { const n = sys.session!.game.name; system.close(); setClosing(false); toast.push({ kind: "info", title: "游戏已关闭", body: n }); } }, { label: "取消", run: () => setClosing(false) }]} />
+        )}
+        {newsOpen && game && (
+          <Dialog key="news" wide title={`${game.name} · 更新与新闻`} body={<div className="space-y-4">{game.news.map((n) => <div key={n.title}><div className="text-[19px] text-white">{n.title}</div><div className="text-[14px] text-white/45">{n.date}</div><div className="mt-1 line-clamp-2 text-[16px]">{n.body}</div></div>)}</div>} buttons={[{ label: "关闭", run: () => setNewsOpen(false) }]} onCancel={() => setNewsOpen(false)} />
         )}
       </AnimatePresence>
 

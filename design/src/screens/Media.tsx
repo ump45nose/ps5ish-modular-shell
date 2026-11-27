@@ -54,6 +54,8 @@ export function Media({ nav }: { nav: Nav }) {
     sfx.confirm();
     if (k === "games") nav.go("home");
     if (k === "settings") nav.go("settings");
+    if (k === "downloads" || k === "notifications") nav.go(k);
+    if (k === "profile") nav.go("users");
     if (k === "search") toast.push({ kind: "info", title: "影视搜索", body: "在 Emby 网页中使用原生搜索" });
   };
 

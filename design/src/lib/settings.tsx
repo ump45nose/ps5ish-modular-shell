@@ -33,6 +33,28 @@ export interface Settings {
   nightWindow: "off" | "22-7" | "23-8";
   dailyLimit: number;
   ageLimit: number;
+  displayRes: "native" | "1440" | "1080";
+  refresh: number;
+  hdr: boolean;
+  vrr: boolean;
+  safeArea: number;
+  audioOut: "tv" | "soundbar" | "headset";
+  vibration: boolean;
+  triggers: boolean;
+  notifyTrophy: boolean;
+  notifyDownload: boolean;
+  notifyBattery: boolean;
+  notifyLimit: boolean;
+  notifyUpdate: boolean;
+  dnd: boolean;
+  textSize: "normal" | "large" | "xlarge";
+  highContrast: boolean;
+  screenReader: boolean;
+  monoAudio: boolean;
+  powerDefault: "sleep" | "off";
+  autoSleep: number;
+  perfOverlay: "off" | "fps" | "standard" | "detail";
+  virtualMouseSpeed: number;
 }
 
 export const DEFAULTS: Settings = {
@@ -64,7 +86,31 @@ export const DEFAULTS: Settings = {
   nightWindow: "off",
   dailyLimit: 0,
   ageLimit: 0,
+  displayRes: "native",
+  refresh: 120,
+  hdr: true,
+  vrr: true,
+  safeArea: 100,
+  audioOut: "soundbar",
+  vibration: true,
+  triggers: true,
+  notifyTrophy: true,
+  notifyDownload: true,
+  notifyBattery: true,
+  notifyLimit: true,
+  notifyUpdate: false,
+  dnd: false,
+  textSize: "normal",
+  highContrast: false,
+  screenReader: false,
+  monoAudio: false,
+  powerDefault: "sleep",
+  autoSleep: 60,
+  perfOverlay: "off",
+  virtualMouseSpeed: 6,
 };
+
+export const AUDIO_OUT: Record<Settings["audioOut"], string> = { tv: "电视扬声器 · HDMI", soundbar: "回音壁 · HDMI eARC", headset: "耳机 · 手柄 3.5mm" };
 
 export const PRESETS: Record<Preset, { name: string; surface: string; accent: string; glow: string; note: string }> = {
   ps5: { name: "PS5 原色", surface: "#05070d", accent: "#ffffff", glow: "#9fc7ff", note: "白色焦点 · 冷黑底" },
@@ -102,6 +148,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     root.setProperty("--bg-ms", `${m.bg}ms`);
     document.documentElement.classList.toggle("reduced", s.motion === "reduced");
     document.documentElement.classList.toggle("no-sweep", !s.focusSweep);
+    document.documentElement.classList.toggle("hc", s.highContrast);
     sound.setEnabled(s.sound);
     // Night mode caps the master volume at 30%.
     sound.setVolume((nightActive(s) ? Math.min(s.volume, 30) : s.volume) / 100);

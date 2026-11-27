@@ -1,13 +1,15 @@
 import { Fragment, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronLeft, ChevronRight, Moon, Hourglass, Play, Volume2 } from "lucide-react";
+import { Moon, Hourglass, Play, Volume2, Gamepad2, Wifi, HardDrive, Power as PowerIcon, Bell, Trophy, Download, BatteryLow, RefreshCw } from "lucide-react";
 import { Backdrop } from "../components/Backdrop";
 import { HintBar } from "../components/Glyph";
+import { OptionValue, type OptionSpec } from "../components/Options";
 import { TrophyIcon } from "../components/TrophyIcon";
 import { useActions } from "../lib/input";
 import { sfx } from "../lib/sound";
 import { celebrate } from "../lib/toast";
-import { DEFAULTS, MOTION, PRESETS, useSettings, type Settings as S } from "../lib/settings";
+import { AUDIO_OUT, DEFAULTS, MOTION, PRESETS, useSettings, type Settings as S } from "../lib/settings";
+import { toast } from "../lib/toast";
 import { GAMES } from "../data/games";
 import type { Nav } from "../App";
 
@@ -60,6 +62,29 @@ const CATS: Cat[] = [
     ],
   },
   {
+    id: "display",
+    name: "显示与音频",
+    rows: [
+      { k: "displayRes", label: "分辨率", desc: "已检测：LG OLED · HDMI 2.1", type: "choice", options: [{ v: "native", label: "3840×2160" }, { v: "1440", label: "2560×1440" }, { v: "1080", label: "1920×1080" }] },
+      { k: "refresh", label: "刷新率", desc: "", type: "choice", options: [{ v: 120, label: "120 Hz" }, { v: 60, label: "60 Hz" }] },
+      { k: "hdr", label: "HDR", desc: "游戏可在“游戏配置”中单独覆盖", type: "toggle" },
+      { k: "vrr", label: "可变刷新率 (VRR)", desc: "", type: "toggle" },
+      { k: "safeArea", label: "显示区域", desc: "让四角标记贴住电视边缘", type: "slider", min: 90, max: 100, step: 1, unit: "%" },
+      { k: "audioOut", label: "音频输出", desc: "也可在控制中心 → 音频 中切换", type: "choice", options: Object.entries(AUDIO_OUT).map(([v, l]) => ({ v: v as S["audioOut"], label: l.split(" · ")[0] })) },
+    ],
+  },
+  {
+    id: "pad",
+    name: "手柄",
+    rows: [
+      { k: "vibration", label: "振动", desc: "", type: "toggle" },
+      { k: "triggers", label: "自适应扳机", desc: "仅支持的手柄与游戏", type: "toggle" },
+      { k: "virtualMouseSpeed", label: "虚拟鼠标速度", desc: "用于启动器与键鼠界面", type: "slider", min: 1, max: 10, step: 1 },
+      { k: "pair", label: "配对新手柄", desc: "长按手柄配对键进入配对模式", type: "action", run: () => toast.push({ kind: "info", title: "正在搜索手柄…", body: "长按手柄上的配对键 3 秒" }) },
+      { k: "test", label: "按键测试", desc: "检查按键、摇杆与扳机", type: "action", run: () => toast.push({ kind: "info", title: "按键测试", body: "按下任意按键查看响应" }) },
+    ],
+  },
+  {
     id: "sound",
     name: "声音",
     rows: [
@@ -90,6 +115,18 @@ const CATS: Cat[] = [
     ],
   },
   {
+    id: "notify",
+    name: "通知",
+    rows: [
+      { k: "notifyTrophy", label: "奖杯", desc: "弹出提示；关闭后只记录到通知中心", type: "toggle" },
+      { k: "notifyDownload", label: "下载完成与截图", desc: "", type: "toggle" },
+      { k: "notifyBattery", label: "手柄电量低", desc: "", type: "toggle" },
+      { k: "notifyLimit", label: "到达游玩时长上限", desc: "", type: "toggle" },
+      { k: "notifyUpdate", label: "游戏更新", desc: "", type: "toggle" },
+      { k: "dnd", label: "游戏中免打扰", desc: "游戏运行时只保留电量低与时长上限", type: "toggle" },
+    ],
+  },
+  {
     id: "night",
     name: "夜间与家长",
     rows: [
@@ -97,6 +134,35 @@ const CATS: Cat[] = [
       { k: "nightWindow", label: "自动夜间时段", desc: "时段内自动启用夜间模式", type: "choice", options: [{ v: "off", label: "关闭" }, { v: "22-7", label: "22:00–07:00" }, { v: "23-8", label: "23:00–08:00" }] },
       { k: "dailyLimit", label: "每日游玩上限", desc: "到时提醒，不强制结束游戏；顶栏显示剩余时间", type: "choice", options: [0, 60, 120, 180].map((v) => ({ v, label: v ? `${v / 60} 小时` : "不限" })) },
       { k: "ageLimit", label: "年龄分级过滤", desc: "按 Steam 年龄要求隐藏首页与游戏库中的游戏", type: "choice", options: [0, 12, 16, 18].map((v) => ({ v, label: v ? `${v}+ 以下` : "不限" })) },
+    ],
+  },
+  {
+    id: "a11y",
+    name: "无障碍",
+    rows: [
+      { k: "textSize", label: "文字大小", desc: "作用于全部界面文字", type: "choice", options: [{ v: "normal", label: "标准" }, { v: "large", label: "大" }, { v: "xlarge", label: "特大" }] },
+      { k: "highContrast", label: "高对比度", desc: "加粗焦点框，提高次要文字亮度", type: "toggle" },
+      { k: "screenReader", label: "屏幕朗读", desc: "朗读焦点项名称与说明", type: "toggle" },
+      { k: "monoAudio", label: "单声道音频", desc: "", type: "toggle" },
+    ],
+  },
+  {
+    id: "net",
+    name: "网络与存储",
+    rows: [
+      { k: "netinfo", label: "网络状态", desc: "有线 · 940 Mbps · 延迟 12 ms", type: "action", run: () => toast.push({ kind: "info", title: "网络连接正常", body: "Steam / Epic / Xbox 服务可用" }) },
+      { k: "wifi", label: "Wi-Fi 与代理", desc: "将打开系统界面，完成后自动返回", type: "action", run: () => toast.push({ kind: "info", title: "已打开系统网络设置", body: "原型示意" }) },
+      { k: "storage", label: "下载与存储", desc: "队列、更新与各磁盘占用", type: "action", run: (nav) => nav.go("downloads") },
+    ],
+  },
+  {
+    id: "system",
+    name: "系统",
+    rows: [
+      { k: "powerDefault", label: "电源菜单默认项", desc: "电源菜单中排在最前、默认选中的操作", type: "choice", options: [{ v: "sleep", label: "睡眠" }, { v: "off", label: "关机" }] },
+      { k: "autoSleep", label: "闲置自动睡眠", desc: "游戏运行与下载进行时不会自动睡眠", type: "choice", options: [0, 30, 60, 120].map((v) => ({ v, label: v ? (v >= 60 ? `${v / 60} 小时` : `${v} 分钟`) : "从不" })) },
+      { k: "users", label: "用户管理", desc: "添加、切换与家长限制", type: "action", run: (nav) => nav.go("users") },
+      { k: "setup", label: "重新运行首次设置", desc: "", type: "action", run: (nav) => nav.go("setup") },
     ],
   },
   {
@@ -175,7 +241,7 @@ export function Settings({ nav }: { nav: Nav }) {
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="absolute left-[96px] top-[60px] text-[34px] font-light">设置</motion.div>
 
       {/* Categories: highlight pill slides between items */}
-      <div className="absolute left-[96px] top-[146px] w-[400px]">
+      <div className="absolute left-[96px] top-[130px] w-[400px]">
         {CATS.map((c, i) => (
           <motion.div
             key={c.id}
@@ -183,7 +249,7 @@ export function Settings({ nav }: { nav: Nav }) {
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: i * 0.03, duration: 0.3 }}
             onClick={() => (setCat(i), setPane("rows"), setR(0))}
-            className="relative mb-1.5 cursor-pointer rounded-[14px] px-6 py-[15px] text-[21px]"
+            className="relative mb-1 cursor-pointer rounded-[14px] px-6 py-[11px] text-[19px]"
             style={{ color: i === cat ? "#fff" : "rgba(255,255,255,.58)" }}
           >
             {i === cat && <motion.span layoutId="set-cat" transition={spring} className="absolute inset-0 rounded-[14px]" style={{ background: pane === "cats" ? "rgba(255,255,255,.17)" : "rgba(255,255,255,.07)" }} />}
@@ -244,42 +310,7 @@ export function Settings({ nav }: { nav: Nav }) {
 }
 
 function Value({ row, s, dir, focused }: { row: Row; s: S; dir: number; focused: boolean }) {
-  if (row.type === "action") return <ChevronRight size={22} className="text-white/40" />;
-  if (row.type === "toggle") {
-    const on = !!s[row.k];
-    return (
-      <motion.span animate={{ backgroundColor: on ? "var(--accent)" : "rgba(255,255,255,.2)" }} className="relative flex h-[34px] w-[62px] items-center rounded-full px-[3px]" style={{ justifyContent: on ? "flex-end" : "flex-start" }}>
-        <motion.span layout transition={{ type: "spring", stiffness: 700, damping: 32 }} className="h-[28px] w-[28px] rounded-full shadow-md" style={{ background: on ? "#0b0d12" : "#fff" }} />
-      </motion.span>
-    );
-  }
-  if (row.type === "choice") {
-    const label = row.options.find((o) => o.v === s[row.k])?.label;
-    return (
-      <span className="flex items-center gap-3 text-[20px]">
-        <motion.span animate={{ x: focused ? -3 : 0, opacity: focused ? 1 : 0.4 }}><ChevronLeft size={20} /></motion.span>
-        <span className="relative flex h-[30px] w-[150px] items-center justify-center overflow-hidden">
-          <AnimatePresence mode="popLayout" initial={false} custom={dir}>
-            <motion.span key={String(label)} custom={dir} initial={{ x: dir * 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -dir * 40, opacity: 0 }} transition={{ duration: 0.2, ease: [0.2, 0.7, 0.2, 1] }} className="absolute whitespace-nowrap">
-              {label}
-            </motion.span>
-          </AnimatePresence>
-        </span>
-        <motion.span animate={{ x: focused ? 3 : 0, opacity: focused ? 1 : 0.4 }}><ChevronRight size={20} /></motion.span>
-      </span>
-    );
-  }
-  const v = s[row.k] as number;
-  const f = (v - row.min) / (row.max - row.min);
-  return (
-    <span className="flex items-center gap-5">
-      <span className="relative h-[6px] w-[240px] rounded-full bg-white/15">
-        <motion.span className="absolute inset-y-0 left-0 rounded-full" style={{ background: "var(--accent)" }} animate={{ width: `${f * 100}%` }} transition={{ duration: 0.14, ease: "easeOut" }} />
-        <motion.span className="absolute top-1/2 h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" animate={{ left: `${f * 100}%`, scale: focused ? 1 : 0.7, boxShadow: focused ? "0 0 0 6px color-mix(in srgb, var(--glow) 35%, transparent)" : "0 0 0 0 transparent" }} transition={{ duration: 0.14, ease: "easeOut" }} />
-      </span>
-      <span className="tabular w-[76px] text-right text-[20px]">{v}{row.unit}</span>
-    </span>
-  );
+  return <OptionValue spec={row as OptionSpec} value={row.type === "action" ? null : s[row.k as keyof S]} dir={dir} focused={focused} />;
 }
 
 function useTicker(ms: number) {
@@ -434,6 +465,87 @@ function Preview({ id, s, pulse }: { id: string; s: S; pulse: number }) {
           {s.dailyLimit ? `今日剩余 ${s.dailyLimit - 46} 分钟（已玩 46 分钟）` : "未设置每日上限"}
         </div>
         <div className="rounded-[14px] bg-white/[.06] p-4 text-[15px]">{s.ageLimit ? `已隐藏 ${GAMES.filter((g) => g.age > s.ageLimit).length} 款 ${s.ageLimit}+ 以上游戏` : "未启用年龄分级过滤"}</div>
+      </div>
+    );
+  if (id === "display") {
+    const inset = (100 - s.safeArea) * 2;
+    return (
+      <div className="flex h-full flex-col gap-4">
+        <div className="relative h-[260px] overflow-hidden rounded-[16px]" style={{ background: s.hdr ? "linear-gradient(135deg,#1a2a5a,#5a1a4a 50%,#c8702a)" : "linear-gradient(135deg,#1d2638,#3a2c3a 50%,#6a5040)" }}>
+          {[["left", "top"], ["right", "top"], ["left", "bottom"], ["right", "bottom"]].map(([x, y]) => (
+            <span key={x + y} className="absolute h-[28px] w-[28px] border-white" style={{ [x]: inset + 10, [y]: inset + 10, borderLeftWidth: x === "left" ? 3 : 0, borderRightWidth: x === "right" ? 3 : 0, borderTopWidth: y === "top" ? 3 : 0, borderBottomWidth: y === "bottom" ? 3 : 0, transition: "all 140ms" }} />
+          ))}
+          <div className="absolute inset-0 flex items-center justify-center text-[18px]">{s.hdr ? "HDR" : "SDR"} · {s.refresh} Hz · {s.vrr ? "VRR" : "固定"}</div>
+        </div>
+        <div className="rounded-[14px] bg-white/[.06] p-4 text-[15px] text-white/70">{AUDIO_OUT[s.audioOut]}</div>
+      </div>
+    );
+  }
+  if (id === "pad")
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-6">
+        <motion.div key={pulse} animate={s.vibration ? { x: [0, -6, 6, -4, 4, 0] } : {}} transition={{ duration: 0.4 }}>
+          <Gamepad2 size={130} strokeWidth={1} style={{ color: "var(--glow)" }} />
+        </motion.div>
+        <div className="w-[260px]">
+          <div className="flex justify-between text-[15px]"><span>DualSense · 蓝牙</span><span className="tabular">80%</span></div>
+          <div className="mt-2 h-[6px] rounded-full bg-white/15"><div className="h-full w-[80%] rounded-full bg-emerald-400" /></div>
+        </div>
+        <div className="text-[14px] text-white/50">虚拟鼠标速度 {s.virtualMouseSpeed}</div>
+      </div>
+    );
+  if (id === "notify") {
+    const items = [
+      { on: s.notifyTrophy, icon: <Trophy size={18} />, t: "奖杯 · 最后的誓言" },
+      { on: s.notifyDownload, icon: <Download size={18} />, t: "下载完成 · Hades II" },
+      { on: s.notifyBattery, icon: <BatteryLow size={18} />, t: "手柄电量低 · 15%" },
+      { on: s.notifyUpdate, icon: <RefreshCw size={18} />, t: "有可用更新 · 战地风云 6" },
+    ];
+    return (
+      <div className="flex h-full flex-col gap-3">
+        {items.map((it) => (
+          <motion.div key={it.t} animate={{ opacity: it.on ? 1 : 0.35, x: it.on ? 0 : 20 }} className="flex items-center gap-3 rounded-[14px] bg-white/[.07] p-4 text-[15px]">
+            {it.icon}
+            <span className="flex-1">{it.t}</span>
+            <span className="text-[13px]" style={{ color: it.on ? "var(--glow)" : undefined }}>{it.on ? (s.dnd && !it.t.includes("电量") ? "游戏中静默" : "弹出") : "仅记录"}</span>
+          </motion.div>
+        ))}
+        <div className="mt-auto flex items-center gap-2 text-[14px] text-white/50"><Bell size={16} /> 所有通知都会保存在通知中心</div>
+      </div>
+    );
+  }
+  if (id === "a11y") {
+    const scale = { normal: 1, large: 1.15, xlarge: 1.3 }[s.textSize];
+    return (
+      <div className="flex h-full flex-col gap-6">
+        <div className="relative rounded-[16px] bg-white/[.06] p-5" style={{ ["--r" as string]: "16px" }}>
+          <div style={{ fontSize: 24 * scale }} className="font-medium transition-all">浪人崛起</div>
+          <div style={{ fontSize: 16 * scale }} className="mt-1 text-white/60 transition-all">上次游玩 昨天 · 已玩 88 小时</div>
+          <span className="focus-ring" style={{ inset: -6 }} />
+        </div>
+        <div className="text-[14px] leading-relaxed text-white/50">{s.screenReader ? "屏幕朗读：“浪人崛起，上次游玩昨天，按叉键开始游戏”" : "屏幕朗读已关闭"}</div>
+        <div className="mt-auto text-[13px] text-white/40">减少动效位于“动效与焦点”。</div>
+      </div>
+    );
+  }
+  if (id === "net")
+    return (
+      <div className="flex h-full flex-col gap-4">
+        <div className="flex items-center gap-3 rounded-[14px] bg-white/[.06] p-4 text-[16px]"><Wifi size={22} className="text-emerald-300" /> 有线网络 · 已连接</div>
+        {[["C: 系统盘", 454, 1000], ["D: 游戏盘", 1302, 2000]].map(([n, u, t]) => (
+          <div key={String(n)} className="rounded-[14px] bg-white/[.06] p-4">
+            <div className="flex justify-between text-[15px]"><span className="flex items-center gap-2"><HardDrive size={16} />{n}</span><span className="tabular text-white/55">可用 {(t as number) - (u as number)} GB</span></div>
+            <div className="mt-3 h-[8px] overflow-hidden rounded-full bg-white/12"><div className="h-full rounded-full" style={{ width: `${((u as number) / (t as number)) * 100}%`, background: "var(--glow)" }} /></div>
+          </div>
+        ))}
+      </div>
+    );
+  if (id === "system")
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-5 text-center">
+        <PowerIcon size={84} strokeWidth={1.2} style={{ color: "var(--glow)" }} />
+        <div className="text-[18px]">电源菜单默认：{s.powerDefault === "sleep" ? "进入睡眠模式" : "关闭电源"}</div>
+        <div className="text-[15px] leading-relaxed text-white/55">{s.autoSleep ? `闲置 ${s.autoSleep >= 60 ? `${s.autoSleep / 60} 小时` : `${s.autoSleep} 分钟`}后自动睡眠` : "不会自动睡眠"}<br />按 P 或控制中心 → 电源 打开电源菜单</div>
       </div>
     );
   return (

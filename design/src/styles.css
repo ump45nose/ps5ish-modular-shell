@@ -192,3 +192,24 @@ body,
   pointer-events: none;
   transition: background 600ms ease;
 }
+
+/* High contrast: thicker, brighter focus and more opaque panels. */
+.hc .focus-ring {
+  border-width: 5px;
+  border-color: #fff;
+  box-shadow: 0 0 0 3px #000, 0 0 0 6px #ffd84d;
+}
+.hc .text-white\/50,
+.hc .text-white\/55,
+.hc .text-white\/60 {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+@keyframes flash {
+  from { opacity: 0.9; }
+  to { opacity: 0; }
+}
+@keyframes rec {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}

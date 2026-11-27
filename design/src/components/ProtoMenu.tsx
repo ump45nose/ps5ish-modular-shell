@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Layers, X } from "lucide-react";
 import { useSettings } from "../lib/settings";
 
-export type Jump = { label: string; run: () => void };
+export type JumpGroup = { name: string; items: { label: string; run: () => void }[] };
 
 /** Artboard switcher and key reference, kept outside the TV canvas. */
-export function ProtoMenu({ jumps }: { jumps: Jump[] }) {
+export function ProtoMenu({ groups }: { groups: JumpGroup[] }) {
   const { s, set } = useSettings();
   const [open, setOpen] = useState(false);
   return (
@@ -15,16 +15,19 @@ export function ProtoMenu({ jumps }: { jumps: Jump[] }) {
           <Layers size={15} /> 画板 · 键位
         </button>
       ) : (
-        <div className="w-[260px] rounded-2xl border border-white/15 bg-[#0d1017]/95 p-3 text-white/85 shadow-2xl backdrop-blur">
-          <div className="mb-2 flex items-center justify-between px-1">
+        <div className="max-h-[calc(100vh-24px)] w-[280px] overflow-y-auto rounded-2xl border border-white/15 bg-[#0d1017]/95 p-3 text-white/85 shadow-2xl backdrop-blur">
+          <div className="mb-1 flex items-center justify-between px-1">
             <span className="font-semibold">画板</span>
             <button onClick={() => setOpen(false)} className="rounded p-1 hover:bg-white/10"><X size={15} /></button>
           </div>
-          <div className="flex flex-col">
-            {jumps.map((j) => (
-              <button key={j.label} onClick={j.run} className="rounded-lg px-2 py-1.5 text-left hover:bg-white/10">{j.label}</button>
-            ))}
-          </div>
+          {groups.map((g) => (
+            <div key={g.name} className="mt-2">
+              <div className="px-2 pb-1 text-[11px] uppercase tracking-wider text-white/40">{g.name}</div>
+              {g.items.map((j) => (
+                <button key={j.label} onClick={j.run} className="block w-full rounded-lg px-2 py-1.5 text-left hover:bg-white/10">{j.label}</button>
+              ))}
+            </div>
+          ))}
           <div className="my-2 h-px bg-white/10" />
           {([["specs", "规格标注"], ["sound", "声音"], ["trailerAutoplay", "自动预告"]] as const).map(([k, label]) => (
             <label key={k} className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 hover:bg-white/10">
@@ -38,9 +41,10 @@ export function ProtoMenu({ jumps }: { jumps: Jump[] }) {
             <span className="text-white/90">Enter / 空格</span><span>✕ 确认</span>
             <span className="text-white/90">Esc / Backspace</span><span>○ 返回</span>
             <span className="text-white/90">X</span><span>□</span>
-            <span className="text-white/90">T</span><span>△ 奖杯</span>
+            <span className="text-white/90">T</span><span>△</span>
             <span className="text-white/90">O / F10</span><span>≡ 选项</span>
-            <span className="text-white/90">Q / Ctrl+Alt+Space</span><span>快捷面板</span>
+            <span className="text-white/90">Q</span><span>主页键 · 控制中心</span>
+            <span className="text-white/90">P</span><span>电源菜单</span>
             <span className="text-white/90">[ ]</span><span>L1 / R1</span>
             <span className="text-white/90">手柄</span><span>标准映射直接可用</span>
           </div>

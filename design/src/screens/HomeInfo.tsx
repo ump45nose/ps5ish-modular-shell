@@ -1,10 +1,10 @@
 import { AnimatePresence, motion } from "motion/react";
-import { MoreHorizontal, Play, Download, Gamepad2, Languages, Users, Image as ImageIcon } from "lucide-react";
+import { MoreHorizontal, Play, Download, Gamepad2, Languages, Users, Image as ImageIcon, Keyboard, Rocket, X } from "lucide-react";
 import { SmartImg } from "../components/SmartImg";
 import { TrophyIcon, TIER_NAME } from "../components/TrophyIcon";
 import { Eq } from "../components/Eq";
 import { Spec } from "../components/Spec";
-import { pct, hasPlatinum, profile, recentTrophies, type Game } from "../data/games";
+import { pct, hasPlatinum, profile, recentTrophies, SOURCE_NAME, type Game } from "../data/games";
 
 export type Stage = "image" | "music" | "loading" | "trailer";
 
@@ -19,6 +19,7 @@ export function GameInfo(props: {
   showSummary: boolean;
   showInfo: boolean;
   inHub: boolean;
+  running: string | null;
   onAct: (k: string) => void;
 }) {
   const { game, stage } = props;
@@ -76,7 +77,12 @@ export function GameInfo(props: {
         </div>
 
         <div className="absolute left-[96px] top-[772px] flex items-center gap-5">
-          {btn(
+          {props.running ? (
+            <>
+              {btn("resume", <span className="flex items-center gap-3"><Play size={22} fill="currentColor" />返回游戏</span>, "h-[68px] w-[300px] rounded-full text-[23px] font-semibold", { background: "#fff", color: "#0b0d12" })}
+              {btn("close", <span className="flex items-center gap-2.5"><X size={22} />关闭游戏</span>, "h-[68px] rounded-full px-8 text-[20px]", { background: "rgba(255,255,255,.16)", backdropFilter: "blur(12px)" })}
+            </>
+          ) : btn(
             "play",
             game.installed ? <span className="flex items-center gap-3"><Play size={22} fill="currentColor" />开始游戏</span> : <span className="flex items-center gap-3"><Download size={22} />安装</span>,
             "h-[68px] w-[300px] rounded-full text-[23px] font-semibold",
@@ -94,11 +100,17 @@ export function GameInfo(props: {
           )}
         </div>
         <div className="absolute left-[96px] top-[862px] flex items-center gap-3 text-[18px] text-white/70">
+          {props.running && (
+            <>
+              <span className="flex items-center gap-2 text-emerald-300"><span className="h-2 w-2 rounded-full bg-emerald-400" />运行中 {props.running}</span>
+              <span className="text-white/30">·</span>
+            </>
+          )}
           <span>上次游玩 {game.lastPlayed}</span>
           <span className="text-white/30">·</span>
           <span>已玩 {game.hours} 小时</span>
           <span className="text-white/30">·</span>
-          <span>{game.installed ? "已安装" : "未安装"} · Steam</span>
+          <span>{game.installed ? "已安装" : "未安装"} · {SOURCE_NAME[game.source]}</span>
         </div>
         <Spec style={{ left: 96, top: 744 }}>主按钮 300×68 · 圆按钮 68 · 焦点 65ms→.965 / 190ms→1.012 / 300ms 归位</Spec>
 
@@ -122,6 +134,13 @@ export function GameInfo(props: {
               {game.modes.length > 0 && <span className="flex items-center gap-1.5"><Users size={17} /> {game.modes.slice(0, 2).join(" / ")}</span>}
               {game.age > 0 && <span className="rounded-[5px] border border-white/40 px-1.5 text-[13px] font-semibold">{game.age}+</span>}
             </div>
+            {(game.needsKbm || game.source !== "steam") && (
+              <div className="mt-3 flex flex-wrap gap-2 text-[15px]">
+                {game.needsKbm && <span className="flex items-center gap-1.5 rounded-full bg-amber-200/15 px-3 py-1 text-amber-100/90"><Keyboard size={15} /> 需要键盘和鼠标</span>}
+                {(game.source === "epic" || game.source === "xbox") && <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-white/80"><Rocket size={15} /> 通过 {game.source === "epic" ? "Epic Games 启动器" : "Xbox 应用"}启动</span>}
+                {game.source === "local" && <span className="rounded-full bg-white/10 px-3 py-1 text-white/80">本地游戏 · 手动添加</span>}
+              </div>
+            )}
             <div className="mt-3 text-[15px] text-white/50">
               {game.developer}
               {game.publisher && game.publisher !== game.developer ? ` · ${game.publisher}` : ""} · {game.release}

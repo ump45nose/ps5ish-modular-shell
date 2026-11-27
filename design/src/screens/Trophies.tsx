@@ -11,6 +11,7 @@ import { sfx } from "../lib/sound";
 import { useSettings } from "../lib/settings";
 import { store } from "../lib/store";
 import { toast, celebrate } from "../lib/toast";
+import { system } from "../lib/system";
 import { pct, hasPlatinum, type Game, type Trophy } from "../data/games";
 import type { Nav } from "../App";
 
@@ -44,12 +45,15 @@ export function Trophies({ game, nav }: { game: Game; nav: Nav }) {
     }
     store.unlock(tr.id);
     sfx.trophy();
-    toast.push({ kind: "trophy", title: tr.hidden ? "最后的誓言" : tr.name, body: `${TIER_NAME[tr.tier]} · ${game.name}`, tier: tr.tier, icon: tr.icon });
+    const title = tr.hidden ? "最后的誓言" : tr.name;
+    if (s.notifyTrophy) toast.push({ kind: "trophy", title, body: `${TIER_NAME[tr.tier]} · ${game.name}`, tier: tr.tier, icon: tr.icon });
+    system.notify({ kind: "trophy", title, body: `${game.name} · ${TIER_NAME[tr.tier]}`, tier: tr.tier, appid: game.appid });
     const platinum = game.trophies.find((x) => x.tier === "platinum");
     const remaining = game.achTotal - game.earned - 1;
     if (platinum && !platinum.earned && remaining <= 0) {
       window.setTimeout(() => {
         store.unlock(platinum.id);
+        system.notify({ kind: "trophy", title: "白金奖杯", body: `${game.name} · 已获得全部奖杯`, tier: "platinum", appid: game.appid });
         if (s.platinumCelebrate) celebrate.show({ game: { ...game, earned: game.achTotal }, date: "刚刚" });
         else {
           sfx.platinum();
@@ -155,7 +159,7 @@ export function Trophies({ game, nav }: { game: Game; nav: Nav }) {
         <div className="absolute inset-x-0 top-[300px] flex flex-col items-center gap-5 text-center">
           <TrophyIcon tier="silver" size={120} dim />
           <div className="text-[30px] font-medium">该游戏暂未提供奖杯数据</div>
-          <div className="max-w-[640px] text-[18px] leading-relaxed text-white/55">数据由 Playnite Achievements 提供。上次刷新 2 分钟前，稳定停留后每 45 秒检查一次；不会写回平台成就状态。</div>
+          <div className="max-w-[640px] text-[18px] leading-relaxed text-white/55">该游戏没有平台成就。成就数据每次稳定停留后同步，不会写回平台状态。</div>
           <HintBar items={[{ g: "circle", label: "返回" }]} />
         </div>
       ) : (
@@ -254,7 +258,7 @@ function Detail({ t, game, className, compact = false }: { t: Trophy; game: Game
     ? "这是一个隐藏奖杯。继续游玩以了解详细信息。"
     : t.tier === "platinum"
       ? `获得《${game.name}》的全部奖杯。`
-      : "成就描述由 Playnite Achievements 提供（本原型只抓取了 Steam 公开的成就名称与图标）。";
+      : "成就描述来自平台成就数据（本原型只抓取了 Steam 公开的成就名称与图标）。";
   return (
     <AnimatePresence mode="wait">
       <motion.div key={t.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} className={`${className} overflow-hidden rounded-[24px] border border-white/10`} style={{ background: "rgba(12,15,22,.55)", backdropFilter: "blur(28px)" }}>

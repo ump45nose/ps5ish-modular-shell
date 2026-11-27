@@ -1,12 +1,12 @@
-import { Play, Image as ImageIcon, Music2, BarChart3, Layers, NotebookPen, Check, AlertTriangle } from "lucide-react";
+import { Play, Image as ImageIcon, Music2, BarChart3, Layers, NotebookPen, Check, AlertTriangle, Newspaper, Puzzle, SlidersHorizontal } from "lucide-react";
 import { SmartImg } from "../components/SmartImg";
 import { TrophyIcon } from "../components/TrophyIcon";
 import { Eq } from "../components/Eq";
 import { pct, hasPlatinum, type Game } from "../data/games";
 
-export const HUB = ["trophies", "trailer", "screens", "music", "archive", "assets", "notes"] as const;
+export const HUB = ["trophies", "trailer", "news", "dlc", "screens", "music", "archive", "config", "assets", "notes"] as const;
 export type HubKind = (typeof HUB)[number];
-export const HUB_W: Record<HubKind, number> = { trophies: 520, trailer: 560, screens: 440, music: 420, archive: 420, assets: 420, notes: 400 };
+export const HUB_W: Record<HubKind, number> = { trophies: 520, trailer: 560, news: 520, dlc: 360, screens: 440, music: 420, archive: 420, config: 400, assets: 420, notes: 400 };
 
 export function HubCard({ kind, game, x, w, focused, musicOn, onClick }: { kind: HubKind; game: Game; x: number; w: number; focused: boolean; musicOn: boolean; onClick: () => void }) {
   const base = "absolute top-0 h-[340px] cursor-pointer overflow-hidden rounded-[22px] border border-white/10";
@@ -48,7 +48,7 @@ export function HubCard({ kind, game, x, w, focused, musicOn, onClick }: { kind:
       <div className="flex h-full flex-col items-center justify-center gap-4 p-8 text-center text-white/60">
         <TrophyIcon tier="silver" size={64} dim />
         <div className="text-[20px]">暂无奖杯数据</div>
-        <div className="text-[15px] text-white/40">数据由 Playnite Achievements 提供 · 上次刷新 2 分钟前</div>
+        <div className="text-[15px] text-white/40">该平台未提供成就 · 上次同步 2 分钟前</div>
       </div>
     );
   }
@@ -137,6 +137,47 @@ export function HubCard({ kind, game, x, w, focused, musicOn, onClick }: { kind:
           ))}
         </div>
         <div className="mt-auto text-[14px] text-white/45">低清素材不进入正式背景 / 预告</div>
+      </div>
+    );
+  }
+  if (kind === "news") {
+    body = (
+      <div className="flex h-full flex-col p-7">
+        {head(<Newspaper size={20} />, "更新与新闻")}
+        <div className="mt-4 space-y-3.5">
+          {game.news.slice(0, 3).map((n) => (
+            <div key={n.title}>
+              <div className="truncate text-[17px]">{n.title}</div>
+              <div className="text-[13px] text-white/45">{n.date} · 官方公告</div>
+            </div>
+          ))}
+          {!game.news.length && <div className="text-[16px] text-white/50">暂无公告</div>}
+        </div>
+        <div className="mt-auto text-[14px] text-white/45">来自 Steam 社区公告 · ✕ 阅读</div>
+      </div>
+    );
+  }
+  if (kind === "dlc") {
+    body = (
+      <div className="flex h-full flex-col p-7">
+        {head(<Puzzle size={20} />, "DLC 与追加内容")}
+        <div className="tabular mt-5 text-[56px] font-semibold leading-none">{game.dlcCount}</div>
+        <div className="mt-1 text-[16px] text-white/55">{game.dlcCount ? "个追加内容 · 已拥有的会自动安装" : "该游戏没有追加内容"}</div>
+        <div className="mt-auto text-[14px] text-white/45">购买在平台客户端完成</div>
+      </div>
+    );
+  }
+  if (kind === "config") {
+    body = (
+      <div className="flex h-full flex-col p-7">
+        {head(<SlidersHorizontal size={20} />, "游戏配置")}
+        <div className="mt-5 space-y-2.5 text-[17px]">
+          <div className="flex justify-between"><span className="text-white/55">画面</span><span>跟随系统 · HDR</span></div>
+          <div className="flex justify-between"><span className="text-white/55">帧率</span><span>{game.needsKbm ? "锁 60" : "不限制"}</span></div>
+          <div className="flex justify-between"><span className="text-white/55">手柄</span><span>{game.needsKbm ? "映射到键鼠" : "默认"}</span></div>
+          <div className="flex justify-between"><span className="text-white/55">性能叠加</span><span>跟随全局</span></div>
+        </div>
+        <div className="mt-auto text-[14px] text-white/45">启动时自动套用</div>
       </div>
     );
   }

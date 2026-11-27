@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 export type Action =
   | "left" | "right" | "up" | "down"
   | "confirm" | "back" | "square" | "triangle"
-  | "options" | "quick" | "l1" | "r1";
+  | "options" | "quick" | "l1" | "r1" | "power";
 
 type Handler = (a: Action) => boolean | void;
 type Entry = { ref: { current: Handler } };
@@ -49,7 +49,7 @@ const KEYS: Record<string, Action> = {
   Enter: "confirm", " ": "confirm",
   Escape: "back", Backspace: "back",
   x: "square", t: "triangle", o: "options", F10: "options",
-  q: "quick", "[": "l1", "]": "r1",
+  q: "quick", "[": "l1", "]": "r1", p: "power",
 };
 
 let installed = false;
