@@ -135,37 +135,37 @@ body,
   display: none;
 }
 
-/* Platinum games: rotating blue-white metallic ring instead of the plain focus border. */
-@property --spin {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-@keyframes spin {
-  to { --spin: 360deg; }
-}
+/* Platinum games keep the standard white focus ring; only the glow turns cool platinum. */
 .focus-ring.platinum {
-  border: none;
-  padding: 3px;
-  background: conic-gradient(from var(--spin), #7f9fd6, #ffffff, #a9c4ef, #e9f1ff, #6f93cc, #ffffff, #7f9fd6);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: spin 4s linear infinite;
-  box-shadow: none;
-  filter: drop-shadow(0 0 12px rgba(170, 205, 255, 0.85));
+  border-color: #fff;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 0 22px rgba(176, 206, 255, 0.85),
+    0 0 56px rgba(140, 180, 240, 0.35);
+}
+
+/* Static metallic hairline; a glint crosses it in step with the 7s focus sweep. */
+@keyframes edge-glint {
+  0%, 68.57% { background-position: 100% 0; }
+  85.7%, 100% { background-position: 0% 0; }
 }
 .plat-edge {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 2px;
-  background: conic-gradient(from var(--spin), #7f9fd6, #ffffff, #a9c4ef, #6f93cc, #ffffff, #7f9fd6);
+  padding: 1.5px;
+  background: linear-gradient(110deg, rgba(170, 198, 240, 0.5) 0 42%, #ffffff 50%, rgba(170, 198, 240, 0.5) 58% 100%);
+  background-size: 300% 100%;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  animation: spin 6s linear infinite;
+  animation: edge-glint 7s linear infinite;
   pointer-events: none;
+}
+
+/* Platinum tint for the focus light band. */
+.sweep-plat::after {
+  background: linear-gradient(90deg, transparent, rgba(214, 230, 255, 0.45), transparent);
 }
 
 @keyframes twinkle {

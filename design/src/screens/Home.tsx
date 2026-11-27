@@ -324,7 +324,7 @@ export function Home({ games, sel, setSel, nav }: { games: Game[]; sel: number; 
               >
                 {selected && accent && <span className="game-halo" />}
                 <div key={selected ? popKey : undefined} className={`relative h-full w-full ${selected && zone === "rail" ? "pop" : ""}`}>
-                  <div className={`relative h-full w-full overflow-hidden ${selected ? "sweep" : ""}`} style={{ borderRadius: selected ? 22 : 18, boxShadow: "0 10px 30px rgba(0,0,0,.45)" }}>
+                  <div className={`relative h-full w-full overflow-hidden ${selected ? `sweep ${tp ? "sweep-plat" : ""}` : ""}`} style={{ borderRadius: selected ? 22 : 18, boxShadow: "0 10px 30px rgba(0,0,0,.45)" }}>
                     {g ? (
                       <SmartImg srcs={g.cover} className="h-full w-full object-cover" fallback={<FallbackCover g={g} />} />
                     ) : t === "library" ? (
@@ -341,16 +341,8 @@ export function Home({ games, sel, setSel, nav }: { games: Game[]; sel: number; 
                         <TrophyIcon tier="platinum" size={selected ? 26 : 19} glow />
                       </span>
                     )}
-                    {tp && !selected && <span className="plat-edge" style={{ borderRadius: 18, opacity: 0.8 }} />}
                   </div>
                   {selected && zone === "rail" && <span className={`focus-ring ${tp ? "platinum" : ""}`} />}
-                  {selected && tp && (
-                    <>
-                      <span className="twinkle" style={{ left: -10, top: 14, animationDelay: "0s" }} />
-                      <span className="twinkle" style={{ right: -8, top: -8, animationDelay: ".8s" }} />
-                      <span className="twinkle" style={{ right: 20, bottom: -12, animationDelay: "1.6s", width: 10, height: 10 }} />
-                    </>
-                  )}
                 </div>
               </div>
             );
