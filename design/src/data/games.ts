@@ -39,7 +39,24 @@ export interface Game {
   theme: { title: string; source: string; tracks: string[] };
   tone: number; // root frequency for the ambient pad
   week: number[];
+  months: { label: string; hours: number }[];
+  sessions: number;
+  longest: number;
+  firstPlayed: string;
+  hoursOfDay: number[];
+  metacritic: number | null;
+  controller: boolean;
+  zh: boolean;
+  zhAudio: boolean;
+  age: number;
+  modes: string[];
+  publisher: string;
+  accent: string;
 }
+
+export const MONTHS = ["10月", "11月", "12月", "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月"];
+// Calendar for the 12 months shown in the archive (2025-10 … 2026-09).
+export const MONTH_YM = MONTHS.map((_, i) => (i < 3 ? `2025-${10 + i}` : `2026-${String(i - 2).padStart(2, "0")}`));
 
 const CDN = "https://cdn.cloudflare.steamstatic.com/steam/apps";
 
@@ -76,7 +93,7 @@ function tierFor(r: number): Tier {
   return r < 6 ? "gold" : r < 22 ? "silver" : "bronze";
 }
 
-function buildTrophies(g: (typeof raw)[number], earned: number, total: number) {
+function buildTrophies(g: (typeof raw)[number], earned: number, total: number, start: number) {
   const ratio = total ? earned / total : 0;
   const list: Trophy[] = g.ach.map((a, i) => {
     const rarity = Math.round((2 + hash(a.name + g.appid) * 76) * 10) / 10;
@@ -87,8 +104,10 @@ function buildTrophies(g: (typeof raw)[number], earned: number, total: number) {
   const earnCount = Math.round(list.length * ratio);
   byRarity.slice(0, earnCount).forEach((t, i) => {
     t.earned = true;
-    const d = 3 + ((i * 7) % 24);
-    t.date = `2026-08-${String(d).padStart(2, "0")} ${String(19 + (i % 4)).padStart(2, "0")}:${String((i * 13) % 60).padStart(2, "0")}`;
+    const span = 11 - start;
+    const m = start + Math.min(span, Math.round((i / Math.max(1, earnCount - 1)) * span));
+    const d = 2 + ((i * 7) % 26);
+    t.date = `${MONTH_YM[m]}-${String(d).padStart(2, "0")} ${String(19 + (i % 4)).padStart(2, "0")}:${String((i * 13) % 60).padStart(2, "0")}`;
   });
   if (total >= 20) {
     const hiddenCount = Math.min(3, total - earned);
@@ -96,7 +115,7 @@ function buildTrophies(g: (typeof raw)[number], earned: number, total: number) {
       list.push({ id: `${g.appid}-h${i}`, name: "隐藏奖杯", tier: i === 0 ? "gold" : "silver", rarity: 4.1 + i * 3.3, earned: false, hidden: true });
     }
     const all = earned === total;
-    list.unshift({ id: `${g.appid}-p`, name: `${g.name} 白金奖杯`, tier: "platinum", rarity: all ? 1.8 : 2.6, earned: all, date: all ? "2026-08-30 23:41" : undefined });
+    list.unshift({ id: `${g.appid}-p`, name: `${g.name.replace("™", "")} 白金奖杯`, tier: "platinum", rarity: all ? 1.8 : 2.6, earned: all, date: all ? "2026-08-30 23:41" : undefined });
   }
   return list;
 }
@@ -128,6 +147,9 @@ export const GAMES: Game[] = raw
     const x = EXTRA[g.appid];
     const total = g.achTotal;
     const earned = Math.min(x.earned, total);
+    const start = Math.min(10, Math.round(hash(`${g.appid}s`) * 6) + (x.rank > 10 ? 0 : 2));
+    const weights = MONTHS.map((_, i) => (i < start ? 0 : 0.3 + hash(`${g.appid}m${i}`) * (i > 8 ? 1.6 : 1)));
+    const wsum = weights.reduce((a, b) => a + b, 0) || 1;
     const cover = NO_COVER.has(g.appid) ? [g.header, g.screens[0]] : [`${CDN}/${g.appid}/library_600x900.jpg`, g.header];
     return {
       appid: g.appid,
@@ -144,7 +166,7 @@ export const GAMES: Game[] = raw
       achTotal: total,
       earned,
       tiers: tierTotals(g.appid, earned, total),
-      trophies: buildTrophies(g, earned, total),
+      trophies: buildTrophies(g, earned, total, start),
       installed: x.installed ?? false,
       favorite: x.favorite ?? false,
       hours: x.hours,
@@ -157,9 +179,45 @@ export const GAMES: Game[] = raw
       },
       tone: TONES[x.rank % TONES.length],
       week: Array.from({ length: 14 }, (_, i) => Math.round(hash(`${g.appid}w${i}`) * 5 * 10) / 10),
+      months: MONTHS.map((label, i) => ({ label, hours: Math.round((weights[i] / wsum) * x.hours * 10) / 10 })),
+      sessions: Math.max(3, Math.round(x.hours / (1.4 + hash(`${g.appid}x`) * 1.6))),
+      longest: Math.round((2.5 + hash(`${g.appid}l`) * 4) * 10) / 10,
+      firstPlayed: `${MONTH_YM[start]}-${String(3 + Math.round(hash(`${g.appid}f`) * 20)).padStart(2, "0")}`,
+      hoursOfDay: Array.from({ length: 24 }, (_, h) => {
+        const evening = Math.exp(-((h - 21.5) ** 2) / 6) + 0.45 * Math.exp(-((h - 14) ** 2) / 5);
+        return Math.round(evening * (0.7 + hash(`${g.appid}h${h}`) * 0.6) * 100) / 100;
+      }),
+      metacritic: (g as { metacritic?: number | null }).metacritic ?? null,
+      controller: (g as { controller?: string | null }).controller === "full",
+      zh: !!(g as { zh?: boolean }).zh,
+      zhAudio: !!(g as { zhAudio?: boolean }).zhAudio,
+      age: Number((g as { age?: string }).age ?? 0),
+      modes: (g as { modes?: string[] }).modes ?? [],
+      publisher: (g as { publisher?: string }).publisher ?? "",
+      accent: (g as { accent?: string }).accent ?? "#9fc7ff",
     } satisfies Game;
   })
   .sort((a, b) => a.lastPlayedRank - b.lastPlayedRank);
 
 export const pct = (g: Game) => (g.achTotal ? Math.round((g.earned / g.achTotal) * 100) : 0);
 export const hasPlatinum = (g: Game) => g.tiers.platinum.total > 0 && g.tiers.platinum.earned === g.tiers.platinum.total;
+
+export const TIER_POINTS = { platinum: 300, gold: 90, silver: 30, bronze: 15 } as const;
+
+/** Profile-wide trophy level from tier points (100 levels, 600 points each). */
+export function profile(games: Game[]) {
+  const t = { platinum: 0, gold: 0, silver: 0, bronze: 0 };
+  games.forEach((g) => (Object.keys(t) as Tier[]).forEach((k) => (t[k] += g.tiers[k].earned)));
+  const points = (Object.keys(t) as Tier[]).reduce((a, k) => a + t[k] * TIER_POINTS[k], 0);
+  const level = Math.floor(points / 600) + 1;
+  const withAch = games.filter((g) => g.achTotal);
+  const avg = Math.round(withAch.reduce((a, g) => a + pct(g), 0) / Math.max(1, withAch.length));
+  return { tiers: t, points, level, next: (points % 600) / 600, total: t.platinum + t.gold + t.silver + t.bronze, avg };
+}
+
+/** All earned trophies across games, newest first. */
+export function recentTrophies(games: Game[]) {
+  return games
+    .flatMap((g) => g.trophies.filter((t) => t.earned && t.date).map((t) => ({ t, g })))
+    .sort((a, b) => (b.t.date === "刚刚" ? 1 : 0) - (a.t.date === "刚刚" ? 1 : 0) || (b.t.date ?? "").localeCompare(a.t.date ?? ""));
+}

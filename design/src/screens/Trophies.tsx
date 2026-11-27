@@ -10,7 +10,7 @@ import { useActions } from "../lib/input";
 import { sfx } from "../lib/sound";
 import { useSettings } from "../lib/settings";
 import { store } from "../lib/store";
-import { toast } from "../lib/toast";
+import { toast, celebrate } from "../lib/toast";
 import { pct, hasPlatinum, type Game, type Trophy } from "../data/games";
 import type { Nav } from "../App";
 
@@ -50,8 +50,11 @@ export function Trophies({ game, nav }: { game: Game; nav: Nav }) {
     if (platinum && !platinum.earned && remaining <= 0) {
       window.setTimeout(() => {
         store.unlock(platinum.id);
-        sfx.platinum();
-        toast.push({ kind: "platinum", title: platinum.name, body: `你已获得《${game.name}》的全部奖杯`, tier: "platinum", image: game.cover[0] });
+        if (s.platinumCelebrate) celebrate.show({ game: { ...game, earned: game.achTotal }, date: "刚刚" });
+        else {
+          sfx.platinum();
+          toast.push({ kind: "platinum", title: platinum.name, body: `你已获得《${game.name}》的全部奖杯`, tier: "platinum", image: game.cover[0] });
+        }
       }, 1900);
     }
   };
@@ -76,9 +79,9 @@ export function Trophies({ game, nav }: { game: Game; nav: Nav }) {
     }
     const prev = horizontal ? "left" : "up";
     const next = horizontal ? "right" : "down";
-    if (a === next && i < list.length - 1) (sfx.move(), setI(i + 1));
+    if (a === next) i < list.length - 1 ? (sfx.tick(next), setI(i + 1)) : sfx.edge();
     if (a === prev) {
-      sfx.move();
+      sfx.tick(prev);
       if (i > 0) setI(i - 1);
       else {
         setHead(filter);
@@ -110,7 +113,7 @@ export function Trophies({ game, nav }: { game: Game; nav: Nav }) {
   const scrollX = Math.max(0, i * (cardW + 22) - 640);
 
   return (
-    <div className="absolute inset-0">
+    <div className="absolute inset-0" style={s.dynamicColor ? ({ ["--glow" as string]: game.accent } as React.CSSProperties) : undefined}>
       <Backdrop images={game.hero} blur={38} dim={0.45} vignette="none" kenBurns={false} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, color-mix(in srgb, var(--surface) 55%, transparent), color-mix(in srgb, var(--surface) 88%, transparent) 40%)" }} />
 

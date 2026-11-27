@@ -22,3 +22,15 @@ export const toast = {
 export function useToasts() {
   return useSyncExternalStore((cb) => (subs.add(cb), () => subs.delete(cb)), () => list);
 }
+
+// Full-screen platinum celebration request.
+export type Celebration = { game: import("../data/games").Game; date: string; replay?: boolean };
+let current: Celebration | null = null;
+const csubs = new Set<() => void>();
+export const celebrate = {
+  show(c: Celebration) { current = c; csubs.forEach((s) => s()); },
+  hide() { current = null; csubs.forEach((s) => s()); },
+};
+export function useCelebration() {
+  return useSyncExternalStore((cb) => (csubs.add(cb), () => csubs.delete(cb)), () => current);
+}

@@ -5,10 +5,12 @@ import { HintBar } from "./Glyph";
 import { useActions } from "../lib/input";
 import { sfx } from "../lib/sound";
 import type { Game } from "../data/games";
+import { PLAYED_TODAY, useSettings } from "../lib/settings";
 
 /** Launch hand-off: home media is suspended for the whole session and resumes on return. */
 export function Launch({ game, onExit }: { game: Game; onExit: () => void }) {
   const [phase, setPhase] = useState<"launch" | "running">("launch");
+  const { s } = useSettings();
   useEffect(() => {
     const t = setTimeout(() => setPhase("running"), 2200);
     return () => clearTimeout(t);
@@ -30,6 +32,7 @@ export function Launch({ game, onExit }: { game: Game; onExit: () => void }) {
           <SmartImg srcs={game.cover} className="h-[220px] w-[220px] rounded-[30px] object-cover shadow-2xl" style={{ objectPosition: "50% 22%" }} />
         </motion.div>
         <div className="mt-10 text-[30px] font-medium">{game.name}</div>
+        {s.dailyLimit > 0 && <div className="mt-3 rounded-full bg-amber-200/15 px-4 py-1.5 text-[16px] text-amber-100/90">今日剩余 {s.dailyLimit - PLAYED_TODAY} 分钟 · 到时提醒，不强制结束</div>}
         {phase === "launch" ? (
           <div className="mt-5 flex items-center gap-3 text-[19px] text-white/65">
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/25 border-t-white" />

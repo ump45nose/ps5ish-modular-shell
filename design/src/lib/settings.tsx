@@ -24,6 +24,15 @@ export interface Settings {
   homeCount: number;
   homeSort: "recent" | "name";
   specs: boolean;
+  homeBg: "trailer" | "slideshow" | "static";
+  slideInterval: number;
+  dynamicColor: boolean;
+  platinumCelebrate: boolean;
+  homeInfo: boolean;
+  night: boolean;
+  nightWindow: "off" | "22-7" | "23-8";
+  dailyLimit: number;
+  ageLimit: number;
 }
 
 export const DEFAULTS: Settings = {
@@ -46,6 +55,15 @@ export const DEFAULTS: Settings = {
   homeCount: 12,
   homeSort: "recent",
   specs: false,
+  homeBg: "trailer",
+  slideInterval: 8,
+  dynamicColor: true,
+  platinumCelebrate: true,
+  homeInfo: true,
+  night: false,
+  nightWindow: "off",
+  dailyLimit: 0,
+  ageLimit: 0,
 };
 
 export const PRESETS: Record<Preset, { name: string; surface: string; accent: string; glow: string; note: string }> = {
@@ -85,11 +103,23 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     document.documentElement.classList.toggle("reduced", s.motion === "reduced");
     document.documentElement.classList.toggle("no-sweep", !s.focusSweep);
     sound.setEnabled(s.sound);
-    sound.setVolume(s.volume / 100);
+    // Night mode caps the master volume at 30%.
+    sound.setVolume((nightActive(s) ? Math.min(s.volume, 30) : s.volume) / 100);
   }, [s]);
   const set: Ctx["set"] = (k, v) => setS((prev) => ({ ...prev, [k]: v }));
   return <SettingsContext.Provider value={{ s, set }}>{children}</SettingsContext.Provider>;
 }
 
 export const useSettings = () => useContext(SettingsContext);
+
+/** Night mode is on when toggled, or automatically inside the configured window. */
+export function nightActive(s: Settings, d = new Date()) {
+  if (s.night) return true;
+  if (s.nightWindow === "off") return false;
+  const [from, to] = s.nightWindow.split("-").map(Number);
+  const h = d.getHours();
+  return h >= from || h < to;
+}
+
+export const PLAYED_TODAY = 46; // minutes, prototype value
 export const useMotion = () => MOTION[useSettings().s.motion];

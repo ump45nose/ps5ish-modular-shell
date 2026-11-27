@@ -143,12 +143,15 @@ export function Library({ games, nav, initial }: { games: Game[]; nav: Nav; init
       return;
     }
     const n = list.length;
-    if (a === "left" && i % cols > 0) (sfx.move(), setI(i - 1));
-    if (a === "right" && i % cols < cols - 1 && i + 1 < n) (sfx.move(), setI(i + 1));
-    if (a === "down" && i + cols < n) (sfx.move(), setI(i + cols));
-    else if (a === "down" && row < rows - 1) (sfx.move(), setI(n - 1));
+    if (a === "left") i % cols > 0 ? (sfx.tick("left"), setI(i - 1)) : sfx.edge();
+    if (a === "right") i % cols < cols - 1 && i + 1 < n ? (sfx.tick("right"), setI(i + 1)) : sfx.edge();
+    if (a === "down") {
+      if (i + cols < n) (sfx.tick("down"), setI(i + cols));
+      else if (row < rows - 1) (sfx.tick("down"), setI(n - 1));
+      else sfx.edge();
+    }
     if (a === "up") {
-      sfx.move();
+      sfx.tick("up");
       if (i - cols >= 0) setI(i - cols);
       else {
         setHead(tab);
@@ -168,7 +171,7 @@ export function Library({ games, nav, initial }: { games: Game[]; nav: Nav; init
   });
 
   function switchTab(d: number) {
-    sfx.move();
+    sfx.tab();
     setTab((t) => (t + d + TABS.length) % TABS.length);
     setI(0);
   }
@@ -176,7 +179,7 @@ export function Library({ games, nav, initial }: { games: Game[]; nav: Nav; init
   const toolIcon = { filter: SlidersHorizontal, sort: ArrowDownUp, search: Search, aspect: s.coverAspect === "square" ? Square : RectangleVertical };
 
   return (
-    <div className="absolute inset-0">
+    <div className="absolute inset-0" style={s.dynamicColor && focused ? ({ ["--glow" as string]: focused.accent } as React.CSSProperties) : undefined}>
       <Backdrop images={focused ? focused.hero : []} blur={44} dim={0.5} vignette="none" kenBurns={false} />
       <div className="absolute inset-0" style={{ background: "color-mix(in srgb, var(--surface) 72%, transparent)" }} />
 
@@ -187,6 +190,7 @@ export function Library({ games, nav, initial }: { games: Game[]; nav: Nav; init
           {list.length} 款游戏 · {SORTS[sort]}
           {genre ? ` · ${genres[genre]}` : ""}
           {query ? ` · “${query}”` : ""}
+          {s.ageLimit ? ` · 已按 ${s.ageLimit}+ 分级过滤` : ""}
         </div>
       </div>
       <div className="absolute left-[96px] right-[96px] top-[132px] flex h-[78px] items-center justify-between border-b border-white/12">
@@ -237,6 +241,14 @@ export function Library({ games, nav, initial }: { games: Game[]; nav: Nav; init
                         style={{ objectPosition: s.coverAspect === "square" ? "50% 22%" : "center" }}
                         fallback={<div className="flex h-full w-full items-end p-4 text-[20px] font-semibold" style={{ background: "linear-gradient(150deg,#3a4a6b,#151b2b)" }}>{g.name}</div>}
                       />
+                      {hasPlatinum(g) && (
+                        <>
+                          <span className="plat-edge" style={{ borderRadius: 4 }} />
+                          <span className="absolute left-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 backdrop-blur">
+                            <TrophyIcon tier="platinum" size={20} glow />
+                          </span>
+                        </>
+                      )}
                       {g.favorite && (
                         <span className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/45 backdrop-blur">
                           <Heart size={15} fill="#fff" />
@@ -244,7 +256,7 @@ export function Library({ games, nav, initial }: { games: Game[]; nav: Nav; init
                       )}
                       {!g.installed && <span className="absolute bottom-0 left-0 right-0 bg-black/55 py-1 text-center text-[13px] text-white/80 backdrop-blur">未安装</span>}
                     </div>
-                    {f && <span className="focus-ring" style={{ inset: -7 }} />}
+                    {f && <span className={`focus-ring ${hasPlatinum(g) ? "platinum" : ""}`} style={{ inset: -7 }} />}
                   </div>
                   <div className="mt-3 truncate text-[17px]" style={{ opacity: f || s.libTitles ? 1 : 0, color: f ? "#fff" : "rgba(255,255,255,.65)", transition: "opacity 160ms" }}>
                     {g.name}

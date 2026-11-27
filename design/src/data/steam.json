@@ -81,7 +81,19 @@
     "name": "战争猎犬",
     "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2807960/3f53d5b34882e0bbf810a2e893e712878c91af45.jpg"
    }
-  ]
+  ],
+  "metacritic": 82,
+  "controller": "full",
+  "age": "16",
+  "modes": [
+   "单人",
+   "多人",
+   "线上玩家对战"
+  ],
+  "zh": true,
+  "zhAudio": true,
+  "publisher": "Electronic Arts",
+  "accent": "#fabc5f"
  },
  {
   "appid": 2868840,
@@ -126,7 +138,19 @@
    }
   ],
   "achTotal": 0,
-  "ach": []
+  "ach": [],
+  "metacritic": null,
+  "controller": "full",
+  "age": "0",
+  "modes": [
+   "单人",
+   "多人",
+   "在线合作"
+  ],
+  "zh": true,
+  "zhAudio": false,
+  "publisher": "Mega Crit",
+  "accent": "#e8d672"
  },
  {
   "appid": 3450310,
@@ -210,7 +234,19 @@
     "name": "合成部队",
     "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3450310/d2e6f3f276e8b5a00b5b6cda2890cce09707ab64.jpg"
    }
-  ]
+  ],
+  "metacritic": null,
+  "controller": null,
+  "age": "0",
+  "modes": [
+   "单人",
+   "多人",
+   "在线合作"
+  ],
+  "zh": true,
+  "zhAudio": false,
+  "publisher": "Paradox Interactive",
+  "accent": "#76b8e4"
  },
  {
   "appid": 529340,
@@ -285,7 +321,19 @@
     "name": "巴黎公社",
     "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/529340/9e52e6c6776ff7da9f062ff1809e2e5bb3cbede2.jpg"
    }
-  ]
+  ],
+  "metacritic": null,
+  "controller": null,
+  "age": "0",
+  "modes": [
+   "单人",
+   "多人",
+   "线上玩家对战"
+  ],
+  "zh": true,
+  "zhAudio": false,
+  "publisher": "Paradox Interactive",
+  "accent": "#deb67c"
  },
  {
   "appid": 1158310,
@@ -361,7 +409,19 @@
     "name": "末代伯爵，初代国王",
     "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1158310/b961372d79f71f4d603c0db20be09e2445a4ab0b.jpg"
    }
-  ]
+  ],
+  "metacritic": 91,
+  "controller": null,
+  "age": "0",
+  "modes": [
+   "单人",
+   "多人",
+   "线上玩家对战"
+  ],
+  "zh": true,
+  "zhAudio": false,
+  "publisher": "Paradox Interactive",
+  "accent": "#e17d79"
  },
  {
   "appid": 1340990,
@@ -442,7 +502,19 @@
     "name": "暗夜双城",
     "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1340990/53be132fde97444173264c1b8256c67c2fd18ecd.jpg"
    }
-  ]
+  ],
+  "metacritic": 73,
+  "controller": null,
+  "age": "18",
+  "modes": [
+   "单人",
+   "多人",
+   "在线合作"
+  ],
+  "zh": true,
+  "zhAudio": false,
+  "publisher": "KOEI TECMO GAMES CO., LTD.",
+  "accent": "#7ccbde"
  },
  {
   "appid": 1245620,
@@ -528,7 +600,19 @@
     "name": "“碎片君王”蒙格",
     "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1245620/a00f99e4944d09603d64996c5ade85264bcba22d.jpg"
    }
-  ]
+  ],
+  "metacritic": 94,
+  "controller": "full",
+  "age": "16",
+  "modes": [
+   "单人",
+   "多人",
+   "在线合作"
+  ],
+  "zh": true,
+  "zhAudio": false,
+  "publisher": "FromSoftware, Inc.",
+  "accent": "#deb67c"
  },
  {
   "appid": 2358720,
@@ -614,7 +698,17 @@
     "name": "黑熊烧山第十难",
     "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2358720/78137399cc18cb3ed695dc564cfb7de06215587e.jpg"
    }
-  ]
+  ],
+  "metacritic": null,
+  "controller": "full",
+  "age": "16",
+  "modes": [
+   "单人"
+  ],
+  "zh": true,
+  "zhAudio": true,
+  "publisher": "Game Science",
+  "accent": "#de847c"
  },
  {
   "appid": 1086940,
@@ -700,7 +794,19 @@
     "name": "小憩片刻",
     "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1086940/47daa8cf213809978d0f2ba9b514942c864ce452.jpg"
    }
-  ]
+  ],
+  "metacritic": 96,
+  "controller": "full",
+  "age": "18",
+  "modes": [
+   "单人",
+   "多人",
+   "在线合作"
+  ],
+  "zh": true,
+  "zhAudio": false,
+  "publisher": "Larian Studios",
+  "accent": "#79b9e0"
  },
  {
   "appid": 1091500,
@@ -784,7 +890,17 @@
     "name": "节制",
     "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1091500/c81713b7813e1675add335a1ce778588b70d09f9.jpg"
    }
-  ]
+  ],
+  "metacritic": 86,
+  "controller": "full",
+  "age": "18",
+  "modes": [
+   "单人"
+  ],
+  "zh": true,
+  "zhAudio": true,
+  "publisher": "CD PROJEKT RED",
+  "accent": "#faf65f"
  },
  {
   "appid": 2215430,
@@ -860,7 +976,19 @@
     "name": "战鬼",
     "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2215430/7f3ca5fe3001c1109d298d96b0b967ec8e6677f2.jpg"
    }
-  ]
+  ],
+  "metacritic": null,
+  "controller": "full",
+  "age": "18",
+  "modes": [
+   "单人",
+   "多人",
+   "在线合作"
+  ],
+  "zh": true,
+  "zhAudio": false,
+  "publisher": "PlayStation Publishing LLC",
+  "accent": "#dec37c"
  },
  {
   "appid": 1030300,
@@ -941,7 +1069,17 @@
     "name": "无尽轴丝",
     "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1030300/4d4e2b317ed2bfa5800675742524f8fd1a9ed2f6.jpg"
    }
-  ]
+  ],
+  "metacritic": 90,
+  "controller": "full",
+  "age": "0",
+  "modes": [
+   "单人"
+  ],
+  "zh": true,
+  "zhAudio": true,
+  "publisher": "Team Cherry",
+  "accent": "#e58575"
  },
  {
   "appid": 3489700,
@@ -1017,7 +1155,17 @@
     "name": "迅驰",
     "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3489700/b257827573460ab6afaa34b6385c391ef7e12264.jpg"
    }
-  ]
+  ],
+  "metacritic": null,
+  "controller": "full",
+  "age": "18",
+  "modes": [
+   "单人"
+  ],
+  "zh": true,
+  "zhAudio": true,
+  "publisher": "PlayStation Publishing LLC (excluding China)",
+  "accent": "#7cb5de"
  },
  {
   "appid": 1145350,
@@ -1103,7 +1251,17 @@
     "name": "惬意一刻",
     "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1145350/9ef902f4f1ee2f0172ae132c48227ad0546d840d.jpg"
    }
-  ]
+  ],
+  "metacritic": 94,
+  "controller": "full",
+  "age": "0",
+  "modes": [
+   "单人"
+  ],
+  "zh": true,
+  "zhAudio": false,
+  "publisher": "Supergiant Games",
+  "accent": "#f76369"
  },
  {
   "appid": 1593500,
@@ -1185,7 +1343,17 @@
     "name": "Past Haunts",
     "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1593500/74d20177e407458fc5b62be0e45c6d9a479b323c.jpg"
    }
-  ]
+  ],
+  "metacritic": 93,
+  "controller": "full",
+  "age": "18",
+  "modes": [
+   "单人"
+  ],
+  "zh": false,
+  "zhAudio": false,
+  "publisher": "PlayStation Publishing LLC",
+  "accent": "#7cb4de"
  },
  {
   "appid": 1174180,
@@ -1265,6 +1433,18 @@
     "name": "无尽的夏日",
     "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1174180/caca2e3bed70ec5ce18c7d7e9a261aef5cf55737.jpg"
    }
-  ]
+  ],
+  "metacritic": 93,
+  "controller": null,
+  "age": "0",
+  "modes": [
+   "单人",
+   "多人",
+   "在线合作"
+  ],
+  "zh": true,
+  "zhAudio": false,
+  "publisher": "Rockstar Games",
+  "accent": "#fa5f69"
  }
 ]

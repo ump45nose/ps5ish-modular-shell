@@ -1,5 +1,6 @@
-import { Search, Settings2, Bell } from "lucide-react";
+import { Search, Settings2, Bell, Moon, Hourglass } from "lucide-react";
 import { useEffect, useState } from "react";
+import { nightActive, PLAYED_TODAY, useSettings } from "../lib/settings";
 
 export const TOP_ITEMS = ["games", "media", "search", "settings", "profile"] as const;
 export type TopItem = (typeof TOP_ITEMS)[number];
@@ -41,6 +42,7 @@ export function TopBar({ section, focus, visible = true, onPick }: { section: "g
         {tab("media", "影视")}
       </div>
       <div className="flex items-center gap-4">
+        <StatusChips />
         {icon("search", <Search size={26} strokeWidth={1.8} />)}
         {icon("settings", <Settings2 size={26} strokeWidth={1.8} />)}
         <span className="mx-1 text-white/60"><Bell size={22} strokeWidth={1.8} /></span>
@@ -53,5 +55,24 @@ export function TopBar({ section, focus, visible = true, onPick }: { section: "g
         <span className="ml-3"><Clock /></span>
       </div>
     </div>
+  );
+}
+
+function StatusChips() {
+  const { s } = useSettings();
+  const night = nightActive(s);
+  return (
+    <>
+      {s.dailyLimit > 0 && (
+        <span className="mr-2 flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-[16px] text-white/85 backdrop-blur">
+          <Hourglass size={17} /> 今日剩余 {s.dailyLimit - PLAYED_TODAY} 分钟
+        </span>
+      )}
+      {night && (
+        <span className="mr-2 flex items-center gap-2 rounded-full bg-amber-200/15 px-4 py-2 text-[16px] text-amber-100/90 backdrop-blur">
+          <Moon size={17} /> 夜间
+        </span>
+      )}
+    </>
   );
 }

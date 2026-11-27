@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { Home, LayoutGrid, Volume2, VolumeX, Settings2, X, NotebookPen, Target, Music2, Camera, Gamepad2 } from "lucide-react";
+import { Home, LayoutGrid, Volume2, VolumeX, Settings2, X, NotebookPen, Target, Music2, Camera, Gamepad2, Moon, Sun } from "lucide-react";
 import { SmartImg } from "../components/SmartImg";
 import { Eq } from "../components/Eq";
 import { TrophyIcon } from "../components/TrophyIcon";
@@ -24,6 +24,7 @@ export function QuickPanel({ game, nav, onClose }: { game: Game; nav: Nav; onClo
     { k: "lib", icon: LayoutGrid, label: "游戏库", run: () => nav.go("library") },
     { k: "trophy", icon: () => <TrophyIcon tier="gold" size={30} />, label: "奖杯", run: () => nav.go("trophies", { game }) },
     { k: "mute", icon: s.sound ? Volume2 : VolumeX, label: s.sound ? "静音" : "开启声音", run: () => set("sound", !s.sound) },
+    { k: "night", icon: s.night ? Sun : Moon, label: s.night ? "关闭夜间" : "夜间模式", run: () => set("night", !s.night) },
     { k: "set", icon: Settings2, label: "设置", run: () => nav.go("settings") },
     { k: "close", icon: X, label: "关闭面板", run: () => {} },
   ];

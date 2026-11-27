@@ -11,14 +11,17 @@ import { Trophies } from "./screens/Trophies";
 import { Media } from "./screens/Media";
 import { Settings } from "./screens/Settings";
 import { QuickPanel } from "./screens/QuickPanel";
+import { Cabinet } from "./screens/Cabinet";
+import { Archive } from "./screens/Archive";
+import { PlatinumCelebration } from "./components/PlatinumCelebration";
 import { GAMES, type Game } from "./data/games";
 import { live, useStore } from "./lib/store";
 import { useActions } from "./lib/input";
 import { sfx, sound } from "./lib/sound";
-import { toast } from "./lib/toast";
-import { useSettings } from "./lib/settings";
+import { toast, celebrate, useCelebration } from "./lib/toast";
+import { nightActive, useSettings } from "./lib/settings";
 
-type Screen = "boot" | "home" | "library" | "trophies" | "media" | "settings";
+export type Screen = "boot" | "home" | "library" | "trophies" | "media" | "settings" | "cabinet" | "archive";
 type Opts = { game?: Game; search?: boolean; focus?: number };
 
 export interface Nav {
@@ -38,14 +41,16 @@ export default function App() {
   const [bump, setBump] = useState<number[]>([]);
   const [quick, setQuick] = useState(false);
   const [running, setRunning] = useState<Game | null>(null);
+  const celebration = useCelebration();
+  const night = nightActive(s);
 
   // Opening a game from the library moves it to the front of the home rail, like the console.
   const games = useMemo(() => {
-    const l = GAMES.map((g) => live(g, st));
+    const l = GAMES.map((g) => live(g, st)).filter((g) => !s.ageLimit || g.age <= s.ageLimit);
     return l.map((g) => ({ ...g, lastPlayedRank: bump.includes(g.appid) ? -100 + bump.indexOf(g.appid) : g.lastPlayedRank }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [st.version, bump]);
-  const byId = (id?: number) => games.find((g) => g.appid === id);
+  }, [st.version, bump, s.ageLimit]);
+  const byId = (id?: number) => games.find((g) => g.appid === id) ?? GAMES.map((g) => live(g, st)).find((g) => g.appid === id);
   const railGames = useMemo(() => [...games].sort((a, b) => (s.homeSort === "name" ? a.name.localeCompare(b.name, "zh") : a.lastPlayedRank - b.lastPlayedRank)), [games, s.homeSort]);
   const current = railGames[Math.min(sel, railGames.length - 1)] ?? games[0];
 
@@ -89,7 +94,10 @@ export default function App() {
     { label: "奖杯 · 已白金（艾尔登法环）", run: () => (sound.unlock(), nav.go("trophies", { game: byId(1245620) })) },
     { label: "奖杯 · 白金解锁演示（对马岛）", run: () => (sound.unlock(), nav.go("trophies", { game: byId(2215430) }), toast.push({ kind: "info", title: "白金解锁演示", body: "选中最后一个隐藏奖杯，按 □ 模拟解锁" })) },
     { label: "奖杯 · 空状态（Slay the Spire 2）", run: () => nav.go("trophies", { game: byId(2868840) }) },
-    { label: "影视", run: () => (sound.unlock(), nav.go("media")) },
+    { label: "奖杯柜", run: () => (sound.unlock(), nav.go("cabinet")) },
+    { label: "沉浸档案（浪人崛起）", run: () => (sound.unlock(), nav.go("archive", { game: byId(1340990) })) },
+    { label: "白金全屏庆祝", run: () => { sound.unlock(); const g = byId(1245620)!; celebrate.show({ game: g, date: "2026-08-30 23:41", replay: true }); } },
+    { label: "影视（占位，后续接入 embyview）", run: () => (sound.unlock(), nav.go("media")) },
     { label: "快捷面板", run: () => (screen === "boot" && nav.go("home"), setQuick(true)) },
     { label: "设置", run: () => nav.go("settings") },
   ];
@@ -99,7 +107,7 @@ export default function App() {
       <Stage>
         <AnimatePresence mode="wait">
           <motion.div
-            key={screen + (screen === "trophies" ? trophyGame.appid : "")}
+            key={screen + (screen === "trophies" || screen === "archive" ? trophyGame.appid : "")}
             className="absolute inset-0"
             initial={{ opacity: 0, scale: screen === "home" ? 1.02 : 0.985 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -112,6 +120,8 @@ export default function App() {
             {screen === "trophies" && <Trophies game={trophyGame} nav={nav} />}
             {screen === "media" && <Media nav={nav} />}
             {screen === "settings" && <Settings nav={nav} />}
+            {screen === "cabinet" && <Cabinet games={games} nav={nav} />}
+            {screen === "archive" && <Archive game={trophyGame} nav={nav} />}
           </motion.div>
         </AnimatePresence>
         <AnimatePresence>{quick && <QuickPanel game={running ?? current} nav={nav} onClose={() => setQuick(false)} />}</AnimatePresence>
@@ -128,6 +138,10 @@ export default function App() {
           )}
         </AnimatePresence>
         <Toasts />
+        <AnimatePresence>{celebration && <PlatinumCelebration key="plat" c={celebration} />}</AnimatePresence>
+        {/* Night mode: warm, dimmed filter over the whole canvas */}
+        <div className="pointer-events-none absolute inset-0 z-[90]" style={{ background: "rgba(40,20,0,.28)", mixBlendMode: "multiply", opacity: night ? 1 : 0, transition: "opacity 800ms ease" }} />
+        <div className="pointer-events-none absolute inset-0 z-[90] bg-black" style={{ opacity: night ? 0.16 : 0, transition: "opacity 800ms ease" }} />
       </Stage>
       <ProtoMenu jumps={jumps} />
     </>

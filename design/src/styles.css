@@ -134,3 +134,61 @@ body,
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
+
+/* Platinum games: rotating blue-white metallic ring instead of the plain focus border. */
+@property --spin {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes spin {
+  to { --spin: 360deg; }
+}
+.focus-ring.platinum {
+  border: none;
+  padding: 3px;
+  background: conic-gradient(from var(--spin), #7f9fd6, #ffffff, #a9c4ef, #e9f1ff, #6f93cc, #ffffff, #7f9fd6);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: spin 4s linear infinite;
+  box-shadow: none;
+  filter: drop-shadow(0 0 12px rgba(170, 205, 255, 0.85));
+}
+.plat-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(from var(--spin), #7f9fd6, #ffffff, #a9c4ef, #6f93cc, #ffffff, #7f9fd6);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: spin 6s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes twinkle {
+  0%, 100% { transform: scale(0) rotate(0deg); opacity: 0; }
+  50% { transform: scale(1) rotate(90deg); opacity: 1; }
+}
+.twinkle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: radial-gradient(circle, #fff 0 18%, transparent 20%), conic-gradient(from 45deg, transparent 0 20deg, #fff 22deg 24deg, transparent 26deg 110deg, #fff 112deg 114deg, transparent 116deg 200deg, #fff 202deg 204deg, transparent 206deg 290deg, #fff 292deg 294deg, transparent 296deg);
+  filter: drop-shadow(0 0 6px #cfe0ff);
+  animation: twinkle 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Dynamic per-game colour: halo behind the focused tile. */
+.game-halo {
+  position: absolute;
+  inset: -40px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--glow) 45%, transparent), transparent 65%);
+  filter: blur(10px);
+  pointer-events: none;
+  transition: background 600ms ease;
+}
