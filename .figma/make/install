@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# The web design prototype lives in design/; the Windows Playnite extension cannot run here.
+cd "$(dirname "$0")/../../design"
+exec pnpm install --frozen-lockfile

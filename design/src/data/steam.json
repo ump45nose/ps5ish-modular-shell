@@ -1,0 +1,1270 @@
+[
+ {
+  "appid": 2807960,
+  "name": "战地风云™ 6",
+  "short": "尽享终极全面战争体验。在坦克、战斗机和大量武器横行的战场上，最致命的武器就是你的小队。",
+  "developers": [
+   "Battlefield Studios"
+  ],
+  "publishers": [
+   "Electronic Arts"
+  ],
+  "genres": [
+   "动作"
+  ],
+  "release": "2025 年 10 月 10 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2807960/334aa2d23a5bc42efb747e6f1a6d00ce6bd67519/header_schinese.jpg?t=1794834044",
+  "bg": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2807960/d127c8b4a1c85122b8aeffdd00163b318b8c2a41/page_bg_raw.jpg?t=1794834044",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2807960/6ae49bd8763ec5317df15c795926bc4905b2d77a/ss_6ae49bd8763ec5317df15c795926bc4905b2d77a.1920x1080.jpg?t=1794834044",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2807960/d7dcf95200c8d6ec5ce95c21984d683297881e54/ss_d7dcf95200c8d6ec5ce95c21984d683297881e54.1920x1080.jpg?t=1794834044",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2807960/d69643ab5d17598bca263d19ac40ad244360541f/ss_d69643ab5d17598bca263d19ac40ad244360541f.1920x1080.jpg?t=1794834044",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2807960/da4272c45a80ab463989f6b8f6a8f2d26d088732/ss_da4272c45a80ab463989f6b8f6a8f2d26d088732.1920x1080.jpg?t=1794834044",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2807960/539f35d16112e907d311b98ba01be7dd82806dd8/ss_539f35d16112e907d311b98ba01be7dd82806dd8.1920x1080.jpg?t=1794834044"
+  ],
+  "movies": [
+   {
+    "name": "Battlefield 6 Season 5 Las Vegas Gameplay Trailer CN",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/2807960/418412525/338d4e979ac6423c40b509e32d3913fab6322118/1794333021/hls_264_master.m3u8?t=1794335890",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257500769/3f8d28b8fd1e8723d36517d9eb07a6da6162e5b7/movie_600x337.jpg?t=1794335890"
+   },
+   {
+    "name": "Battlefield 6: Game of the Year Edition Trailer CN",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/2807960/1972847421/f597c0109d85ff30c0a454ce41afe194e95c80f7/1791915995/hls_264_master.m3u8?t=1791918065",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257459847/e063eea41b1c0fc5d02e305346d86afb582eac3e/movie_600x337.jpg?t=1791918065"
+   },
+   {
+    "name": "Battlefield 6 Season 5 Las Vegas | Official Gameplay Trailer",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/2807960/1094775090/0c6ec755538a731750c5ede71ff3174edef1b43f/1791916896/hls_264_master.m3u8?t=1791918072",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257459864/bc0b47a42788db7664037fe7ff0943737738c8f9/movie_600x337.jpg?t=1791918072"
+   }
+  ],
+  "achTotal": 53,
+  "ach": [
+   {
+    "name": "孤军奋战",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2807960/30fc2a6cc0f2e271c90187a7e76be65ce87d4f15.jpg"
+   },
+   {
+    "name": "直布罗陀之石",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2807960/91b79cfadb3d9ef18f9dd94ed8c3052e3f0429df.jpg"
+   },
+   {
+    "name": "黑暗中的魔鬼",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2807960/0b8f78ce16dd7329797543666b47180f7faf32cf.jpg"
+   },
+   {
+    "name": "特勤局",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2807960/2c1bd5cad972a4c494c1931f9afaaa26b3fff0ec.jpg"
+   },
+   {
+    "name": "豪赌者",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2807960/e87339709a9beca45b512e7e3b7dcd6f83f5ed72.jpg"
+   },
+   {
+    "name": "进退维谷",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2807960/212d2d9d21976710b26b1738e2b0668efc404882.jpg"
+   },
+   {
+    "name": "斗篷与匕首",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2807960/2cf23b9ba327c86ae9fd11fe82a538572e9dd656.jpg"
+   },
+   {
+    "name": "悼念",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2807960/b4e639eef3a6ed280dd31868ee1c945d62a495c9.jpg"
+   },
+   {
+    "name": "战争之犬",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2807960/98ec07d329f103ea552e6f71fe05653b05e88fc1.jpg"
+   },
+   {
+    "name": "战争猎犬",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2807960/3f53d5b34882e0bbf810a2e893e712878c91af45.jpg"
+   }
+  ]
+ },
+ {
+  "appid": 2868840,
+  "name": "Slay the Spire 2",
+  "short": "标志性Rogue-like卡牌构筑游戏回归啦！在《杀戮尖塔2》中创建独特的卡组，遭遇各种奇异的生物，发掘含有无尽力量的遗物吧！",
+  "developers": [
+   "Mega Crit"
+  ],
+  "publishers": [
+   "Mega Crit"
+  ],
+  "genres": [
+   "独立",
+   "策略",
+   "抢先体验"
+  ],
+  "release": "2026 年 3 月 5 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2868840/b0958d387dc366211e0f353443710cfcf9fdb020/header.jpg?t=1787169309",
+  "bg": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2868840/page_bg_raw.jpg?t=1787169309",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2868840/1a373a95229aab0cfd97f553ecbe86092364bb9c/ss_1a373a95229aab0cfd97f553ecbe86092364bb9c.1920x1080.jpg?t=1787169309",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2868840/f3af7cb9693b9c4b6a7555227db3fef943db3992/ss_f3af7cb9693b9c4b6a7555227db3fef943db3992.1920x1080.jpg?t=1787169309",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2868840/c3db69efd984ef012ae85c5b426663720152f0a4/ss_c3db69efd984ef012ae85c5b426663720152f0a4.1920x1080.jpg?t=1787169309",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2868840/0fdb2940c0d367a40b2be6433daf12e3634089cf/ss_0fdb2940c0d367a40b2be6433daf12e3634089cf.1920x1080.jpg?t=1787169309",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2868840/18e8bda7bc4cdb37b90e0e2ce546967cbec87076/ss_18e8bda7bc4cdb37b90e0e2ce546967cbec87076.1920x1080.jpg?t=1787169309"
+  ],
+  "movies": [
+   {
+    "name": "Slay the Spire 2 - Early Access Trailer",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/2868840/1627257579/a83072d3f9fb135618cc17b8390a50a19656a00d/1771464864/hls_264_master.m3u8?t=1771531786",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257289785/62628f64e43881b4262ff931831322cc7e691881/movie_600x337.jpg?t=1771531786"
+   },
+   {
+    "name": "Slay the Spire 2 - Gameplay Trailer",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/2868840/640808763/5e2d60a7b2b5b59366ac22b2450aa134ee2b822a/1770238477/hls_264_master.m3u8?t=1770241819",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257081846/81696be551162236d10516ebc9c1d21cf75e611d/movie_600x337.jpg?t=1770241819"
+   },
+   {
+    "name": "Slay the Spire 2 - Reveal Trailer",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/2868840/686069/9a613cda73f7c0b5efe76b909ad55ddd23a0d044/1750949055/hls_264_master.m3u8?t=1712785134",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257015112/movie.293x165.jpg?t=1712785134"
+   }
+  ],
+  "achTotal": 0,
+  "ach": []
+ },
+ {
+  "appid": 3450310,
+  "name": "Europa Universalis V",
+  "short": "在 Paradox Interactive 旗舰级历史大型战略游戏《Europa Universalis》的最新版本中，运用战争、贸易或外交来满足您最宏大的野心，称霸五个世纪的历史。",
+  "developers": [
+   "Paradox Tinto"
+  ],
+  "publishers": [
+   "Paradox Interactive"
+  ],
+  "genres": [
+   "策略"
+  ],
+  "release": "2025 年 11 月 4 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3450310/ae75ea47b7bacd4874768b710ca52612d85466db/header_alt_assets_3_schinese.jpg?t=1795617258",
+  "bg": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3450310/46487c548690d35f4a4eeab14c4f508810669880/page_bg_raw.jpg?t=1795617258",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3450310/6959abf137586597c9b7843111a26ba13aa86665/ss_6959abf137586597c9b7843111a26ba13aa86665.1920x1080.jpg?t=1795617258",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3450310/9113ac70bb3031e812d75718e21885b5a32b6670/ss_9113ac70bb3031e812d75718e21885b5a32b6670.1920x1080.jpg?t=1795617258",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3450310/1ba83578ec3df4cb92a13586acda4a06a2c39a5b/ss_1ba83578ec3df4cb92a13586acda4a06a2c39a5b.1920x1080.jpg?t=1795617258",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3450310/8d6640dfcdfd883e7728e7bb4cab1abb67280c4e/ss_8d6640dfcdfd883e7728e7bb4cab1abb67280c4e.1920x1080.jpg?t=1795617258",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3450310/480197c4d31b71829480af42d983a734f8fb5655/ss_480197c4d31b71829480af42d983a734f8fb5655.1920x1080.jpg?t=1795617258"
+  ],
+  "movies": [
+   {
+    "name": "Gameplay Trailer (CN)",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/3450310/1865670668/7035ef76bd8bc9ec33747b37ec57d4878bcb2d51/1762261584/hls_264_master.m3u8?t=1762275501",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257226677/23b38643d862a7ffcdb74d41afaed10eaa902419/movie_600x337.jpg?t=1762275501"
+   },
+   {
+    "name": "Announcement Trailer",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/3450310/884502/ee40a41cab50d1e9a8aa2ef3febbbdd9ee7b6bff/1750852332/hls_264_master.m3u8?t=1762275506",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257135159/f5a92315799925c8d419284ea7960f8919cefd43/movie_600x337.jpg?t=1762275506"
+   },
+   {
+    "name": "Pre-purchase Trailer",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/3450310/1214290506/bcb740c09427fa56f7b86e140a001dac5856e9aa/1755605388/hls_264_master.m3u8?t=1755628887",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257185385/13e3b2426c44a12c487a1979052e87e0ccb6fe07/movie_600x337.jpg?t=1755628887"
+   }
+  ],
+  "achTotal": 87,
+  "ach": [
+   {
+    "name": "至死不渝",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3450310/3b4756383fb26903c5505653bae51b8d13769a5b.jpg"
+   },
+   {
+    "name": "以荣耀之名",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3450310/173c52b320a80ac39611f5c360619b983c8f40ec.jpg"
+   },
+   {
+    "name": "万城之城",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3450310/e6f1fbc349ab16b7abe520d47ecc9807d318b4f8.jpg"
+   },
+   {
+    "name": "冷战",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3450310/6b76377ad4eb94c70aabd7c149d4324e71bd6c3d.jpg"
+   },
+   {
+    "name": "那是我的！",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3450310/7a6992d1e0d27d01dc1ea96556052034e3f8e0c3.jpg"
+   },
+   {
+    "name": "胜利！",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3450310/fa579421fcccba2257a8a5382eec7eee6ec83532.jpg"
+   },
+   {
+    "name": "这只是生意",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3450310/e4e8159f16e0385c8e54dc5bf175341aa6973290.jpg"
+   },
+   {
+    "name": "全票通过",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3450310/15af1e67e7e2948f135936f8e9e3a5b9f0d0bd9f.jpg"
+   },
+   {
+    "name": "艺术赞助人",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3450310/1ce9e22392a6b790e718944f440d81077aa22148.jpg"
+   },
+   {
+    "name": "合成部队",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3450310/d2e6f3f276e8b5a00b5b6cda2890cce09707ab64.jpg"
+   }
+  ]
+ },
+ {
+  "appid": 529340,
+  "name": "Victoria 3",
+  "short": "Paradox Development Studio 邀请您到精彩刺激且充满变革的 19 世纪打造理想的社会。在 Paradox 史上最受期待的游戏之一《Victoria 3》中，平衡社会上存在的利益冲突，并称霸天下。",
+  "developers": [
+   "Paradox Development Studio"
+  ],
+  "publishers": [
+   "Paradox Interactive"
+  ],
+  "genres": [
+   "模拟",
+   "策略"
+  ],
+  "release": "2022 年 10 月 25 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/529340/52ccf21515cb661c81a477e8958d42ad11853ecc/header_alt_assets_11_schinese.jpg?t=1793869008",
+  "bg": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/529340/page_bg_raw.jpg?t=1793869008",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/529340/4a1da4d1f072d157c25645ca8459c6573a0d5671/ss_4a1da4d1f072d157c25645ca8459c6573a0d5671.1920x1080.jpg?t=1793869008",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/529340/5c1c7e53f8f05c984026bf58a7805d7c4d7782a0/ss_5c1c7e53f8f05c984026bf58a7805d7c4d7782a0.1920x1080.jpg?t=1793869008",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/529340/f355c9c563eb159ae5a7cb13affef6c35b00f419/ss_f355c9c563eb159ae5a7cb13affef6c35b00f419.1920x1080.jpg?t=1793869008",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/529340/39978f2ba06ed77e4ac0fad8e6b0e125071e3c09/ss_39978f2ba06ed77e4ac0fad8e6b0e125071e3c09.1920x1080.jpg?t=1793869008",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/529340/04236626eaedf33a2780869b4381df7573e5042d/ss_04236626eaedf33a2780869b4381df7573e5042d.1920x1080.jpg?t=1793869008"
+  ],
+  "movies": [
+   {
+    "name": "Release Trailer",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/529340/518465/64359b1c805b872d987a9c109024f8efabf45724/1750544718/hls_264_master.m3u8?t=1669908749",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/256918897/movie.293x165.jpg?t=1669908749"
+   }
+  ],
+  "achTotal": 152,
+  "ach": [
+   {
+    "name": "我有衅得",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/529340/1231d2770635e9f82498d1570826efe396304687.jpg"
+   },
+   {
+    "name": "该死的坦克",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/529340/efc750f0688676421a7d88de12f7961a17992333.jpg"
+   },
+   {
+    "name": "卢奢堡",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/529340/8e947c0985a498898e036958b651285fe9b4b5f0.jpg"
+   },
+   {
+    "name": "英式无政府主义",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/529340/cfc6cc7082121d90eb9a674cd8e683c9d9a1b6b0.jpg"
+   },
+   {
+    "name": "穆罕默德·阿里的野望",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/529340/f35eda986005c50cba1dee5122005c56548c9476.jpg"
+   },
+   {
+    "name": "旁光下的帝国",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/529340/5e6a4960353d3a9ba2ce489da1dd071bdd9bc8f1.jpg"
+   },
+   {
+    "name": "我没投给佩德罗",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/529340/cf6eb7938ae5d00ccbca268ef9af694cdac725e1.jpg"
+   },
+   {
+    "name": "去西部吧，年轻人",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/529340/c8b22e2e0d0498b32e0a8e0dc44678d7673a9b5d.jpg"
+   },
+   {
+    "name": "西域都护府",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/529340/945f494b13ee771c8f3231d154cdc483b89788df.jpg"
+   },
+   {
+    "name": "巴黎公社",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/529340/9e52e6c6776ff7da9f062ff1809e2e5bb3cbede2.jpg"
+   }
+  ]
+ },
+ {
+  "appid": 1158310,
+  "name": "Crusader Kings III",
+  "short": "坠入爱河、投身争斗、策划计谋、成就宏图伟业，在大战略游戏《Crusader Kings III》中书写你的贵族传承。死亡不过是下一场开始——在这个精彩纷呈、跃然纸上的中世纪模拟世界中，延续宗族血脉，谱写王朝史诗。",
+  "developers": [
+   "Paradox Development Studio"
+  ],
+  "publishers": [
+   "Paradox Interactive"
+  ],
+  "genres": [
+   "角色扮演",
+   "模拟",
+   "策略"
+  ],
+  "release": "2020 年 9 月 1 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1158310/8e1f6b62d08b2daa35d7d1ceced3a1f859d84b82/header_alt_assets_14_schinese.jpg?t=1795448229",
+  "bg": "https://store.akamai.steamstatic.com/images/storepagebackground/app/1158310?t=1795448229",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1158310/891310be89cb6f236e27c723fdc926b41327075d/ss_891310be89cb6f236e27c723fdc926b41327075d.1920x1080.jpg?t=1795448229",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1158310/3c5f82406b33c8b419d865cbc6c07aaeee28e975/ss_3c5f82406b33c8b419d865cbc6c07aaeee28e975.1920x1080.jpg?t=1795448229",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1158310/91c2699e030f7be2164ea142b4a4ec8272c86281/ss_91c2699e030f7be2164ea142b4a4ec8272c86281.1920x1080.jpg?t=1795448229",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1158310/54a77c2cfb6bd097fbe66b17751281e019e257cf/ss_54a77c2cfb6bd097fbe66b17751281e019e257cf.1920x1080.jpg?t=1795448229",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1158310/1ae722f1683710b34b2360b34dd801369209cbff/ss_1ae722f1683710b34b2360b34dd801369209cbff.1920x1080.jpg?t=1795448229"
+  ],
+  "movies": [
+   {
+    "name": "Crusader Kings III - Gameplay Trailer (CN)",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1158310/1259174986/cafa0151637c076f5130c738d65b2eaf9b926451/1794911094/hls_264_master.m3u8?t=1794934749",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257510082/ab153b9012ee0f8484664fdbb583b4778a4ae0f3/movie_600x337.jpg?t=1794934749"
+   }
+  ],
+  "achTotal": 218,
+  "ach": [
+   {
+    "name": "至死不渝",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1158310/74eec537ff8111ce0b8940966892c92551700471.jpg"
+   },
+   {
+    "name": "生活之道",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1158310/dd497d62cc1945f88d52139715b0dc30ca28de21.jpg"
+   },
+   {
+    "name": "永世传承",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1158310/c9559c455396af7fde4e5c9c3cbca8a02247631b.jpg"
+   },
+   {
+    "name": "我爱我家",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1158310/075069b7f42491e1d34d51a59bd6a547d2691337.jpg"
+   },
+   {
+    "name": "恐怖大君",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1158310/ff230af3ed2768b083a4ea62855b46b4a5475c61.jpg"
+   },
+   {
+    "name": "紧张状态",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1158310/bc18ba6b17f2ccbdbd05a5a4748d853963b03fc7.jpg"
+   },
+   {
+    "name": "不，这不封建",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1158310/2a8790e1a59c6d06a8499891ff46a526ffd9453f.jpg"
+   },
+   {
+    "name": "继承权，稳了",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1158310/1933ed10a69f4947e323e2f736212c782780a0f1.jpg"
+   },
+   {
+    "name": "阿尔莫什在此",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1158310/7272692e2376b507a51849125ff604d362c48c99.jpg"
+   },
+   {
+    "name": "末代伯爵，初代国王",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1158310/b961372d79f71f4d603c0db20be09e2445a4ab0b.jpg"
+   }
+  ]
+ },
+ {
+  "appid": 1340990,
+  "name": "浪人崛起",
+  "short": "本游戏由曾推出《仁王》和《NINJA GAIDEN》的资深工作室Team NINJA精心打造。进入这款以日本幕末时期为舞台的开放世界动作角色扮演游戏，在19世纪饱受战乱蹂躏的日本，展开一场史诗般的旅程。",
+  "developers": [
+   "KOEI TECMO GAMES CO., LTD."
+  ],
+  "publishers": [
+   "KOEI TECMO GAMES CO., LTD."
+  ],
+  "genres": [
+   "动作",
+   "冒险",
+   "角色扮演"
+  ],
+  "release": "2025 年 3 月 10 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1340990/header_schinese.jpg?t=1775540130",
+  "bg": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1340990/page_bg_raw.jpg?t=1775540130",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1340990/ss_59dec0f568aec0dc45d3df8f25c23aa32a7a2bbb.1920x1080.jpg?t=1775540130",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1340990/ss_accf89c8bc378b47ef8ff022063763a6b2520eba.1920x1080.jpg?t=1775540130",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1340990/ss_03614ccd324365fcff7fdb5d3883a12eed8237d6.1920x1080.jpg?t=1775540130",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1340990/3e021f24d2a46084f100669d51be16f9e1336fb5/ss_3e021f24d2a46084f100669d51be16f9e1336fb5.1920x1080.jpg?t=1775540130",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1340990/ss_e483d683b5396e91bada57bd299c253de9c685a1.1920x1080.jpg?t=1775540130"
+  ],
+  "movies": [
+   {
+    "name": "浪人崛起 - 上市宣传影片",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1340990/847999/0dbdeb7a22fe0c864ef0acb23e759887fc6fbb68/1750675206/hls_264_master.m3u8?t=1741654822",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257112351/20365dd0ceee008c7712abd0da355ef555db2017/movie_600x337.jpg?t=1741654822"
+   },
+   {
+    "name": "浪人崛起 - 预告影片",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1340990/817706/7ec246dff300d263b599e3433a6d2da5e9a96813/1750675081/hls_264_master.m3u8?t=1737982853",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257091757/4cdc12bef5b28adec0e86f014c1be69c46c7c2b7/movie_600x337.jpg?t=1737982853"
+   }
+  ],
+  "achTotal": 51,
+  "ach": [
+   {
+    "name": "浪人崛起",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1340990/f3e634b047fd11d26a13deef3ec4756dee47ff31.jpg"
+   },
+   {
+    "name": "脱藩",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1340990/964f50b2c442db0ff8de99c2b8cad1c676502f78.jpg"
+   },
+   {
+    "name": "幕落与幕启",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1340990/812c07ed3801f733de3db65a2639f9e88b1095f2.jpg"
+   },
+   {
+    "name": "潜入监狱",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1340990/afd0996bed95267a650eaa4b58f0a7ba103a23e3.jpg"
+   },
+   {
+    "name": "重要的回忆",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1340990/d7d309044641ce2a4cd34b7cb80c0f14c9dcf946.jpg"
+   },
+   {
+    "name": "黑船之影",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1340990/74ba1dee7432be5cc88de120c861ba1b705af2e1.jpg"
+   },
+   {
+    "name": "与胜海舟相遇",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1340990/23b4b1c9765b6268a18710af86b62ce0c6ff5958.jpg"
+   },
+   {
+    "name": "御前比武",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1340990/0e02ab99f67633b6ac2d362c26150bbd80a40f12.jpg"
+   },
+   {
+    "name": "吴越同舟",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1340990/e64800b74979bb0b907a1ce9197fcaac5ee7836f.jpg"
+   },
+   {
+    "name": "暗夜双城",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1340990/53be132fde97444173264c1b8256c67c2fd18ecd.jpg"
+   }
+  ]
+ },
+ {
+  "appid": 1245620,
+  "name": "艾尔登法环",
+  "short": "艾尔登法环是以正统黑暗奇幻世界为舞台的动作RPG游戏。 走进辽阔的场景与地下迷宫探索未知，挑战困难重重的险境，享受克服困境时的成就感吧。 不仅如此，登场角色之间的利害关系谱成的群像剧，更是不容错过。",
+  "developers": [
+   "FromSoftware, Inc."
+  ],
+  "publishers": [
+   "FromSoftware, Inc.",
+   "Bandai Namco Entertainment"
+  ],
+  "genres": [
+   "动作",
+   "角色扮演"
+  ],
+  "release": "2022 年 2 月 24 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245620/header.jpg?t=1790290043",
+  "bg": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245620/page_bg_raw.jpg?t=1790290043",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245620/ss_943bf6fe62352757d9070c1d33e50b92fe8539f1.1920x1080.jpg?t=1790290043",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245620/ss_dcdac9e4b26ac0ee5248bfd2967d764fd00cdb42.1920x1080.jpg?t=1790290043",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245620/ss_3c41384a24d86dddd58a8f61db77f9dc0bfda8b5.1920x1080.jpg?t=1790290043",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245620/ss_e0316c76f8197405c1312d072b84331dd735d60b.1920x1080.jpg?t=1790290043",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245620/ss_ef61b771ee6b269b1f0cb484233e07a0bfb5f81b.1920x1080.jpg?t=1790290043"
+  ],
+  "movies": [
+   {
+    "name": "ELDEN RING CGI Trailer - SC",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1245620/429301/387b530dc34e2a21f2c75c65dc4aeb309bdf5f70/1750650321/hls_264_master.m3u8?t=1683070613",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/256867721/movie.293x165.jpg?t=1683070613"
+   },
+   {
+    "name": "ELDEN RING Shadow of the Erdtree - Gameplay Reveal Trailer",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1245620/665332/4021bcd03e70a49cb23b598f5407b8290152f9e2/1750650652/hls_264_master.m3u8?t=1709086258",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257002650/movie.293x165.jpg?t=1709086258"
+   },
+   {
+    "name": "ELDEN RING Pre-order Trailer - SC",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1245620/415519/465f2f23482b390402733dba4ce55933c19ad9eb/1750650037/hls_264_master.m3u8?t=1636416053",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/256859597/movie.293x165.jpg?t=1636416053"
+   }
+  ],
+  "achTotal": 42,
+  "ach": [
+   {
+    "name": "艾尔登法环",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1245620/1cb1fe89084e822bd7d9ad4df66bc7f917995b38.jpg"
+   },
+   {
+    "name": "艾尔登之王",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1245620/e50726be4aca4d2b1f5f14d36859fc8e6f710097.jpg"
+   },
+   {
+    "name": "星星时代",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1245620/7e7369bceba13739025766a72560fe9ce7ac56c9.jpg"
+   },
+   {
+    "name": "癫火之王",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1245620/230fc53f4bc2d9bf39be031cc198be81508a9c47.jpg"
+   },
+   {
+    "name": "“碎片君王”葛瑞克",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1245620/1e230f1a87d7139e854c47e52337f9d50856ac64.jpg"
+   },
+   {
+    "name": "“碎片君王”拉塔恩",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1245620/f5f1f41ef749459d9ac45750cd1f069d05fe1dd8.jpg"
+   },
+   {
+    "name": "“碎片君王”蒙葛特",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1245620/1ffc295a2cd48b88487d410025d081549d932b27.jpg"
+   },
+   {
+    "name": "“碎片君王”拉卡德",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1245620/cb0aec39fcc664c4e586750177178b6814a52e0d.jpg"
+   },
+   {
+    "name": "“碎片君王”玛莲妮亚",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1245620/f704fcd82daf933dd3ce81c4d8ffea3ec65f26f4.jpg"
+   },
+   {
+    "name": "“碎片君王”蒙格",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1245620/a00f99e4944d09603d64996c5ade85264bcba22d.jpg"
+   }
+  ]
+ },
+ {
+  "appid": 2358720,
+  "name": "黑神话：悟空",
+  "short": "《黑神话：悟空》是一款以中国神话为背景的动作角色扮演游戏。你将扮演一位“天命人”，为了探寻昔日传说的真相，踏上一条充满危险与惊奇的西游之路。",
+  "developers": [
+   "Game Science"
+  ],
+  "publishers": [
+   "Game Science"
+  ],
+  "genres": [
+   "动作",
+   "冒险",
+   "角色扮演"
+  ],
+  "release": "2024 年 8 月 19 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2358720/header_schinese.jpg?t=1760601605",
+  "bg": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2358720/page_bg_raw.jpg?t=1760601605",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2358720/ss_86c4b7462bba219a0d0b89931a35812b9f188976.1920x1080.jpg?t=1760601605",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2358720/ss_d9391ab31a4d15dddf7ba4949bfa44f5d9170580.1920x1080.jpg?t=1760601605",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2358720/ss_524a39da392ee83dde091033562bc719d46b5838.1920x1080.jpg?t=1760601605",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2358720/ss_968bbc9caceb7d798bd0c393e1e9b4c44ed6d835.1920x1080.jpg?t=1760601605",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2358720/ss_415397426d4c939ebb8a93ac66831f28ee7199be.1920x1080.jpg?t=1760601605"
+  ],
+  "movies": [
+   {
+    "name": "《黑神话：悟空》现已正式发布",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/2358720/743675/7138d86293a0e893fb61d7af83f1af99857ec38a/1750812851/hls_264_master.m3u8?t=1729236214",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257048151/5bd85986ed6b1545d91ceb84714dd06a952fa17f/movie_600x337.jpg?t=1729236214"
+   },
+   {
+    "name": "《黑神话：悟空》现已开启预购",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/2358720/710916/d6ae93f61c9b317bea9700712ea1a2af576c186a/1750812851/hls_264_master.m3u8?t=1729236222",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257029351/f33a1247a6929856238f8176f5cc30c75b84a865/movie_600x337.jpg?t=1729236222"
+   },
+   {
+    "name": "《黑神话：悟空》最终预告",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/2358720/737408/fbfa4071026bc8745d5843dea5c3693a3dda3c3f/1750817188/hls_264_master.m3u8?t=1729236230",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257044464/14ee8023a01fd253fec9018e4d98e09aab09cbf4/movie_600x337.jpg?t=1729236230"
+   }
+  ],
+  "achTotal": 81,
+  "ach": [
+   {
+    "name": "下降尘凡第一难",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2358720/17dcc00a299e2c211217a15afff28248dc79ef7a.jpg"
+   },
+   {
+    "name": "敲敲打打第二难",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2358720/c6900a98a8f170c31105eabe4eb3625f82ddfee4.jpg"
+   },
+   {
+    "name": "山中斗狼第三难",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2358720/cf52ec300e1eb11164aba082a69973b746872f67.jpg"
+   },
+   {
+    "name": "吸存运用第四难",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2358720/bff0457894f3a1a474be40fabf5c89a92242b220.jpg"
+   },
+   {
+    "name": "真个壮怀第五难",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2358720/9774bf82557ac97308122806a1aaebf59226f776.jpg"
+   },
+   {
+    "name": "长蛇隐迹第六难",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2358720/9aa327cdd1b3c0e21cedd7582622170e96f33254.jpg"
+   },
+   {
+    "name": "得心应手第七难",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2358720/3da0aeb7a8242740be812d533d4e5c67a1719e77.jpg"
+   },
+   {
+    "name": "余韵远传第八难",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2358720/50624abad541c7e1007752cb5629ee6bcff827a9.jpg"
+   },
+   {
+    "name": "禅院逢友第九难",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2358720/4119b7346bd4d70004482c88f333c6b4560d24e3.jpg"
+   },
+   {
+    "name": "黑熊烧山第十难",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2358720/78137399cc18cb3ed695dc564cfb7de06215587e.jpg"
+   }
+  ]
+ },
+ {
+  "appid": 1086940,
+  "name": "博德之门3",
+  "short": "《博德之门3》是一款以“龙与地下城”世界为背景的、强调故事与队伍冒险体验的角色扮演游戏。你的每一个选择，都会编织出一段关于同伴与背叛、生存与牺牲，以及至上力量诱惑的故事。",
+  "developers": [
+   "Larian Studios"
+  ],
+  "publishers": [
+   "Larian Studios"
+  ],
+  "genres": [
+   "冒险",
+   "角色扮演",
+   "策略"
+  ],
+  "release": "2023 年 8 月 3 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1086940/48a2fcbda8565bb45025e98fd8ebde8a7203f6a0/header.jpg?t=1777363040",
+  "bg": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1086940/page_bg_raw.jpg?t=1777363040",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1086940/ss_c73bc54415178c07fef85f54ee26621728c77504.1920x1080.jpg?t=1777363040",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1086940/ss_73d93bea842b93914d966622104dcb8c0f42972b.1920x1080.jpg?t=1777363040",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1086940/ss_cf936d31061b58e98e0c646aee00e6030c410cda.1920x1080.jpg?t=1777363040",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1086940/ss_b6a6ee6e046426d08ceea7a4506a1b5f44181543.1920x1080.jpg?t=1777363040",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1086940/ss_6b8faba0f6831a406ce015648958da9612d14dbb.1920x1080.jpg?t=1777363040"
+  ],
+  "movies": [
+   {
+    "name": "博德之门3 - TGA首发预告片",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1086940/1604194370/01d1e2c0beb6089ac044a240b29eeec841b8f35c/1777302232/hls_264_master.m3u8?t=1777305332",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257327476/73cab4397a6bb96a258b87ab139e7b20a89af7a3/movie_600x337.jpg?t=1777305332"
+   },
+   {
+    "name": "博德之门3 - 定档预告",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1086940/1382230824/076c8660cce25c5d9d87713c3913f70a4e896910/1777302082/hls_264_master.m3u8?t=1777305333",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257327475/b6a0d944bf51193b1bcbb0924e784a6b42f743a5/movie_600x337.jpg?t=1777305333"
+   },
+   {
+    "name": "博德之门3 - 城市风貌首曝",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1086940/1386420743/2b7253f4b72a4277a23e47ed12afe8edd058818e/1777302232/hls_264_master.m3u8?t=1777363038",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257327474/dcf7bad6d57467c6680cf0ed7994cf3c16bd0896/movie_600x337.jpg?t=1777363038"
+   }
+  ],
+  "achTotal": 54,
+  "ach": [
+   {
+    "name": "地狱降临",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1086940/0cb31fd9ec036550a374aa702a37464a98da3bfa.jpg"
+   },
+   {
+    "name": "前路未卜",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1086940/628cdbbfd2e731735e4817252ce6633bf3bcd8ed.jpg"
+   },
+   {
+    "name": "一座城市在等待",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1086940/3c6d05ff648b66925238963a658ee307e31ff870.jpg"
+   },
+   {
+    "name": "爆机",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1086940/ecd435323119579216ebcffebae690ae2e5c13eb.jpg"
+   },
+   {
+    "name": "至上真神的侵蚀",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1086940/265327d387174ee2160946bcde392352ce635b88.jpg"
+   },
+   {
+    "name": "被遗忘国度的英雄",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1086940/7648f980938af51c9f1378ec1171673fc8d8d0b4.jpg"
+   },
+   {
+    "name": "以父之名",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1086940/8a149aacb554742ac673bf2531955ce27f4e234c.jpg"
+   },
+   {
+    "name": "脑噬变异",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1086940/25eb31d566013ab216bb033cdbea1851d43db6fb.jpg"
+   },
+   {
+    "name": "沉浸式角色扮演",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1086940/9c1231f530788d9aa21e1a858fbb9e85e0cb64f8.jpg"
+   },
+   {
+    "name": "小憩片刻",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1086940/47daa8cf213809978d0f2ba9b514942c864ce452.jpg"
+   }
+  ]
+ },
+ {
+  "appid": 1091500,
+  "name": "赛博朋克 2077",
+  "short": "《赛博朋克 2077》是一款开放世界动作冒险 RPG 游戏。故事发生在暗黑未来的夜之城，一座五光十色、危机四伏的超级大都会，权力更迭和无尽的身体改造是这里不变的主题。",
+  "developers": [
+   "CD PROJEKT RED"
+  ],
+  "publishers": [
+   "CD PROJEKT RED"
+  ],
+  "genres": [
+   "角色扮演"
+  ],
+  "release": "2020 年 12 月 9 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1091500/33086f30470a5f4921c913561a0a5c05b583e292/header_alt_assets_9_schinese.jpg?t=1794474878",
+  "bg": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1091500/644eb087007768417a847e52c38eeaf34b57fd12/page_bg_raw.jpg?t=1794474878",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1091500/ss_2f649b68d579bf87011487d29bc4ccbfdd97d34f.1920x1080.jpg?t=1794474878",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1091500/900f9bda156599fcd235f08ffb64667f9baa1afe/ss_900f9bda156599fcd235f08ffb64667f9baa1afe.1920x1080.jpg?t=1794474878",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1091500/f678ed77c2fe7060ac9c64e32e1472e3ec3ab7dc/ss_f678ed77c2fe7060ac9c64e32e1472e3ec3ab7dc.1920x1080.jpg?t=1794474878",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1091500/0ed9487e305983d60646ba163a3d8970efb6b347/ss_0ed9487e305983d60646ba163a3d8970efb6b347.1920x1080.jpg?t=1794474878",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1091500/ss_0e64170751e1ae20ff8fdb7001a8892fd48260e7.1920x1080.jpg?t=1794474878"
+  ],
+  "movies": [
+   {
+    "name": "《赛博朋克 2077》| 破碎之梦 |《边缘行者 2》更新上线预告",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1091500/340837534/f483ea492f5c565fed0726efe23f53c6ea160574/1792677608/hls_264_master.m3u8?t=1792682484",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257474209/dd4c8d3e205c601bf3110ccee956b864ef02e270/movie_600x337.jpg?t=1792682484"
+   },
+   {
+    "name": "《赛博朋克 2077》| 《边缘行者 2》更新亮点一览",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1091500/14132081/e0a2349dd0705449d509d1184aebc028a2ea8b1b/1792596307/hls_264_master.m3u8?t=1792663557",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257472757/046e4765063fe582bc464740b4994d308082f346/movie_600x337.jpg?t=1792663557"
+   },
+   {
+    "name": "《赛博朋克 2077: 终极版》 梦想之城",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1091500/801266/da80df2704c63f5972eb25a4d8686d8370c6dd98/1750618075/hls_264_master.m3u8?t=1734434708",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257082814/9698fdf58d051fb4d2967ed29612dcb0edc3dd2c/movie_600x337.jpg?t=1734434708"
+   }
+  ],
+  "achTotal": 57,
+  "ach": [
+   {
+    "name": "愚者",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1091500/7975d6e5d790b88f030195e3b1a38e49a5de1c8d.jpg"
+   },
+   {
+    "name": "恋人",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1091500/25bab7e2288262ad801664e62f241e2839edb457.jpg"
+   },
+   {
+    "name": "隐士",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1091500/d1e79618b612be87bff4f5c70b1e825e37b05540.jpg"
+   },
+   {
+    "name": "命运之轮",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1091500/61c7ccea74b66ef3f5d51c078d900d930346e74a.jpg"
+   },
+   {
+    "name": "女祭司",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1091500/8f5eacf50eb2ad11fe9dbd1d3a98c306d54ff545.jpg"
+   },
+   {
+    "name": "世界",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1091500/25c57ecea783efc3f9d04eec43401264ed5eb9b2.jpg"
+   },
+   {
+    "name": "恶魔",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1091500/e63819b5dc0e127a2535e4fd76f726b1ba442afa.jpg"
+   },
+   {
+    "name": "星星",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1091500/96506dab554565fd3dc78446a6df17040b353f16.jpg"
+   },
+   {
+    "name": "太阳",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1091500/8bf8ad71b62614b329eab2bac069724d34d69b27.jpg"
+   },
+   {
+    "name": "节制",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1091500/c81713b7813e1675add335a1ce778588b70d09f9.jpg"
+   }
+  ]
+ },
+ {
+  "appid": 2215430,
+  "name": "Ghost of Tsushima导演剪辑版",
+  "short": "风暴将至，在PC上体验完整的《Ghost of Tsushima导演剪辑版》，在这场开放世界动作冒险中开辟自己的道路，发现隐藏的奇景。本游戏由Sucker Punch Productions、Nixxes Software和PlayStation Studios为您呈现。",
+  "developers": [
+   "Sucker Punch Productions",
+   "Nixxes Software"
+  ],
+  "publishers": [
+   "PlayStation Publishing LLC"
+  ],
+  "genres": [
+   "动作",
+   "冒险"
+  ],
+  "release": "2024 年 5 月 16 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2215430/header.jpg?t=1763409398",
+  "bg": "https://store.akamai.steamstatic.com/images/storepagebackground/app/2215430?t=1763409398",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2215430/ss_51eb1a47a41271abb0aa781de576f704d95b601b.1920x1080.jpg?t=1763409398",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2215430/ss_d60e16422fc1605181e0fedee3e2cfc1e02c750e.1920x1080.jpg?t=1763409398",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2215430/ss_11409331d57966ef193d66ffcded569d02a4e034.1920x1080.jpg?t=1763409398",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2215430/ss_bd593bab36968778b95ed4a1a12ec82d2350d351.1920x1080.jpg?t=1763409398",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2215430/ss_63cc7ea967bf808c73129792d9ae8e3fdb2962bf.1920x1080.jpg?t=1763409398"
+  ],
+  "movies": [
+   {
+    "name": "Launch Trailer (EN-US)",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/2215430/698141/03040bb2f64897340d437089399b9815d399e2e2/1750809557/hls_264_master.m3u8?t=1716411558",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257022043/movie.293x165.jpg?t=1716411558"
+   }
+  ],
+  "achTotal": 77,
+  "ach": [
+   {
+    "name": "传奇重生",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2215430/e01a411843da6855ef4d484d4d69a727e3849367.jpg"
+   },
+   {
+    "name": "山雨欲来",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2215430/68d01de21f3622e6027e842d94eef9b71c6be076.jpg"
+   },
+   {
+    "name": "无可挽回",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2215430/72e1d501451a06ca944e98d675b5147f07ac7bf4.jpg"
+   },
+   {
+    "name": "群狼之友",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2215430/4e4f61b95f11dd772f9c9588c68ee43ae7b18409.jpg"
+   },
+   {
+    "name": "添柴生火",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2215430/937cefa874bc5365e981425acdd6e5cd32466259.jpg"
+   },
+   {
+    "name": "家人团聚",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2215430/bf088436f6cd5da8b3512cf888deef70bf49889d.jpg"
+   },
+   {
+    "name": "民众的领袖",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2215430/5e673c378c1f348591879ef8e570874e9a6eaace.jpg"
+   },
+   {
+    "name": "天赋之权",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2215430/213fc19dfa0999f274dc754653d4b636862b02f3.jpg"
+   },
+   {
+    "name": "余烬将熄",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2215430/6a042ca6cf07454598dcf225ec08c9a72d64b857.jpg"
+   },
+   {
+    "name": "战鬼",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/2215430/7f3ca5fe3001c1109d298d96b0b967ec8e6677f2.jpg"
+   }
+  ]
+ },
+ {
+  "appid": 1030300,
+  "name": "Hollow Knight: Silksong",
+  "short": "探索《空洞骑士：丝之歌》中庞大的诅咒王国！在这个由丝线与歌声统治的地下世界中，攀登顶峰的旅途，亦是探索、战斗与生存的考验。",
+  "developers": [
+   "Team Cherry"
+  ],
+  "publishers": [
+   "Team Cherry"
+  ],
+  "genres": [
+   "动作",
+   "冒险",
+   "独立"
+  ],
+  "release": "2025 年 9 月 4 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1030300/7983574d464e6559ac7e24275727f73a8bcca1f3/header.jpg?t=1776125736",
+  "bg": "https://store.akamai.steamstatic.com/images/storepagebackground/app/1030300?t=1776125736",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1030300/26950369fe4b03c2268620eb9815c8a246aa0b06/ss_26950369fe4b03c2268620eb9815c8a246aa0b06.1920x1080.jpg?t=1776125736",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1030300/09ccaa6c16f158f9df8298feb5d196098506a028/ss_09ccaa6c16f158f9df8298feb5d196098506a028.1920x1080.jpg?t=1776125736",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1030300/d1a893ec6357b347a55ed929833ba793b57a79d2/ss_d1a893ec6357b347a55ed929833ba793b57a79d2.1920x1080.jpg?t=1776125736",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1030300/856e33e755a0b9a785c645d116036516ea08812b/ss_856e33e755a0b9a785c645d116036516ea08812b.1920x1080.jpg?t=1776125736",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1030300/8e09f2b2eedd3fa9b4479dd5c26d8bdf60562478/ss_8e09f2b2eedd3fa9b4479dd5c26d8bdf60562478.1920x1080.jpg?t=1776125736"
+  ],
+  "movies": [
+   {
+    "name": "Release Trailer English",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1030300/970174968/f2c514c96548048dd1dca6ef500877916b75fe5a/1755841475/hls_264_master.m3u8?t=1764916585",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257186996/ac1c4277feccd41b0866ffec5d0d40b605df1851/movie_600x337.jpg?t=1764916585"
+   },
+   {
+    "name": "Reveal Trailer",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1030300/209267/a7f0f21deb650c2ebbd0e7a9bcd44a1b8c8b5868/1751178761/hls_264_master.m3u8?t=1755838174",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/256742997/movie.293x165.jpg?t=1755838174"
+   }
+  ],
+  "achTotal": 52,
+  "ach": [
+   {
+    "name": "利器傍身",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1030300/42d64a86bb4d50c2574612892ccdde465a020a54.jpg"
+   },
+   {
+    "name": "兵械库",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1030300/64fa428703c6b891fd3f454afaac3bea4b4039d1.jpg"
+   },
+   {
+    "name": "丝缚初章",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1030300/a34b4da6c1652ec31603b82de0e983173917b2ad.jpg"
+   },
+   {
+    "name": "千丝万缕",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1030300/711c759ff9066ed10c39f3075d169f6970fe670f.jpg"
+   },
+   {
+    "name": "纹章初现",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1030300/78a69856138d377fe00fd3c988960f795391fb5c.jpg"
+   },
+   {
+    "name": "万象归宗",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1030300/8868a841d9f6cda1174a3e0c9337920cd6b6996b.jpg"
+   },
+   {
+    "name": "面甲护体",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1030300/25e4cf2ca80fc6fab8695433378aada8f4efbe03.jpg"
+   },
+   {
+    "name": "百面千相",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1030300/7916677f494071e74ab6f845cb778a0baaf65fd5.jpg"
+   },
+   {
+    "name": "丝轴修复",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1030300/5c23c27ee2ca186fa35ac7e74fd027dd3507f834.jpg"
+   },
+   {
+    "name": "无尽轴丝",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1030300/4d4e2b317ed2bfa5800675742524f8fd1a9ed2f6.jpg"
+   }
+  ]
+ },
+ {
+  "appid": 3489700,
+  "name": "剑星",
+  "short": "在后末日动作冒险游戏《剑星》中拯救濒临灭绝的人类。揭开地球衰败之谜，体验激烈战斗与曲折剧情。",
+  "developers": [
+   "SHIFT UP Corporation"
+  ],
+  "publishers": [
+   "PlayStation Publishing LLC (excluding China)"
+  ],
+  "genres": [
+   "动作",
+   "冒险",
+   "角色扮演"
+  ],
+  "release": "2025 年 6 月 11 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3489700/header.jpg?t=1776466244",
+  "bg": "https://store.akamai.steamstatic.com/images/storepagebackground/app/3489700?t=1776466244",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3489700/ss_4291827e357008499d4d5a17bc50d3e93869dd43.1920x1080.jpg?t=1776466244",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3489700/ss_9d4d62e118a167333d53db94354671e10416b25d.1920x1080.jpg?t=1776466244",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3489700/ss_bcb3946482dc5a1221c024098d2ac09e80255f3e.1920x1080.jpg?t=1776466244",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3489700/ss_1ae903bf4153fa2c2b3ee4381eb355532ba79eab.1920x1080.jpg?t=1776466244",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3489700/ss_0a156afe90170ba75773a6fe901153c4dd318980.1920x1080.jpg?t=1776466244"
+  ],
+  "movies": [
+   {
+    "name": "Full Launch trailer",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/3489700/2090056095/b477a4d790ad0e1220c483843f85ce518cf9b2df/1750826285/hls_264_master.m3u8?t=1749678668",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257154206/1075aa34dc2b29a057a697fe443d752c3e80418e/movie_600x337.jpg?t=1749678668"
+   }
+  ],
+  "achTotal": 45,
+  "ach": [
+   {
+    "name": "伊芙计划",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3489700/6b4a48027864e62ff22d12d5ef19e8b3a77af21c.jpg"
+   },
+   {
+    "name": "营地准备",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3489700/13e362ef7aa23d4fcd4a5660cddbbb040a28127a.jpg"
+   },
+   {
+    "name": "亚巴顿",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3489700/3069db9059a93f10fbdac20083b22da657f09686.jpg"
+   },
+   {
+    "name": "毒蚀腐魔",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3489700/d096ff1f659928c6f238715e3500def12dccd01b.jpg"
+   },
+   {
+    "name": "金刚",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3489700/c7def2d6ec8cd4511142d4bc3ce7d7612a1f6e5a.jpg"
+   },
+   {
+    "name": "布鲁特",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3489700/9efcf9bf09897bdea96d5acdd30986a06330b1c9.jpg"
+   },
+   {
+    "name": "卢瓦高层",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3489700/af5d5562f130eb33f25393ab9330f42017dc53a8.jpg"
+   },
+   {
+    "name": "潜行兽",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3489700/44ca6fde5ba71e75697a6f47c400335472f40728.jpg"
+   },
+   {
+    "name": "巨兽",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3489700/cfb3d64e4841841a0dff101c67630029862c17c5.jpg"
+   },
+   {
+    "name": "迅驰",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/3489700/b257827573460ab6afaa34b6385c391ef7e12264.jpg"
+   }
+  ]
+ },
+ {
+  "appid": 1145350,
+  "name": "Hades II",
+  "short": "在冥界之外奋勇战斗，驾驭黑暗巫术，与时间泰坦一决高下。在这款屡获殊荣的类 Rogue 地城探索游戏的续作中，踏上一场摄人心魄的神话之旅。",
+  "developers": [
+   "Supergiant Games"
+  ],
+  "publishers": [
+   "Supergiant Games"
+  ],
+  "genres": [
+   "动作",
+   "独立",
+   "角色扮演"
+  ],
+  "release": "2025 年 9 月 25 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145350/91ac334a2c137d08968ccc0bc474a02579602100/header.jpg?t=1779901265",
+  "bg": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145350/page_bg_raw.jpg?t=1779901265",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145350/ss_ef0f63061d0a0a9a7e46f3b84f125d25330e8f19.1920x1080.jpg?t=1779901265",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145350/ss_ae77a1a82d045d44aa13cdf89681e069bd149884.1920x1080.jpg?t=1779901265",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145350/ss_b88cb7b48a86f07a7288bf37141f6558279f9bfc.1920x1080.jpg?t=1779901265",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145350/ss_c8d2b18451a2cc4d5b4fdd78ed84a5e64e051eac.1920x1080.jpg?t=1779901265",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145350/ss_f366f20f4fb699f6735581e04c7c45a1ef7bd1b8.1920x1080.jpg?t=1779901265"
+  ],
+  "movies": [
+   {
+    "name": "Hades II – v1.0 Launch Trailer",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1145350/1067641820/dfba9c6a8b09f5bd9b323d6e699ac685065b93d3/1758924611/hls_264_master.m3u8?t=1758942439",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257204779/2f6767807df172946f5d638093dcc1c933eb24bb/movie_600x337.jpg?t=1758942439"
+   },
+   {
+    "name": "Hades II – v1.0 Showcase ",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1145350/1078171228/d92eb59e06a0bc11acbab62a2fcc3981383b80fa/1758820310/hls_264_master.m3u8?t=1758942440",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257206304/15bba1cdfa1aa30b3b772c1c5535e1c6bf9d9fc1/movie_600x337.jpg?t=1758942440"
+   },
+   {
+    "name": "Hades II Coming Soon",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1145350/519255/5ca763163ded88a590accd47a774c99b9deec03c/1750627491/hls_264_master.m3u8?t=1715021708",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/256919374/movie.293x165.jpg?t=1715021708"
+   }
+  ],
+  "achTotal": 50,
+  "ach": [
+   {
+    "name": "林木女巫",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1145350/974c728e91ee0068539259f7cc6f4bc5f3373fd8.jpg"
+   },
+   {
+    "name": "深渊女巫",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1145350/9bd88f9a13639e00c4b9371fdce7303c5ff241fc.jpg"
+   },
+   {
+    "name": "原野女巫",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1145350/829a116afe40a17c47b05fa41bfb3edbef73eca9.jpg"
+   },
+   {
+    "name": "炼狱女巫",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1145350/810e785977be190207d8be8ef1f4eeba83b3f3b2.jpg"
+   },
+   {
+    "name": "城郊女巫",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1145350/be944d65c04c2446f9389c0ea15fdb34a15cba47.jpg"
+   },
+   {
+    "name": "海洋女巫",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1145350/af62d5e2b3ef2777c6b094da2957f37992d4e49b.jpg"
+   },
+   {
+    "name": "山岳女巫",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1145350/9836d475ab4c692991b945465d721b2f14774e6c.jpg"
+   },
+   {
+    "name": "云层女巫",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1145350/ddfad8618ab85d131992a91e7b6cb29191e4dbaa.jpg"
+   },
+   {
+    "name": "得偿所愿",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1145350/34764be7ef10aab87367f521c18b20e7c90b230b.jpg"
+   },
+   {
+    "name": "惬意一刻",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1145350/9ef902f4f1ee2f0172ae132c48227ad0546d840d.jpg"
+   }
+  ]
+ },
+ {
+  "appid": 1593500,
+  "name": "God of War",
+  "short": "奎托斯复仇奥林匹斯众神的往事已尘封多年，他现在以凡人的身份生活在北欧众神和怪物环伺的领土中。在这片极寒荒芜的土地上，唯有战斗方能生存……他如是教育其子。",
+  "developers": [
+   "Santa Monica Studio",
+   "Jetpack Interactive"
+  ],
+  "publishers": [
+   "PlayStation Publishing LLC"
+  ],
+  "genres": [
+   "动作",
+   "冒险",
+   "角色扮演"
+  ],
+  "release": "2022 年 1 月 14 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1593500/header.jpg?t=1763059412",
+  "bg": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1593500/page_bg_raw.jpg?t=1763059412",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1593500/ss_6eccc970b5de2943546d93d319be1b5c0618f21b.1920x1080.jpg?t=1763059412",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1593500/ss_f1bff24d3967a21d303d95e11ed892e3d9113057.1920x1080.jpg?t=1763059412",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1593500/ss_3670ba72c7e3e9c3c3225547ef2c1053504e62b8.1920x1080.jpg?t=1763059412",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1593500/ss_93a3ca63aa2cd8c675bbb6430324ee3f2d44b845.1920x1080.jpg?t=1763059412",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1593500/ss_1bd99270dcbd4ff9fe9c94b0d9c8ffc50ebb42c7.1920x1080.jpg?t=1763059412"
+  ],
+  "movies": [
+   {
+    "name": "Features Trailer",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1593500/423179/503f509cd6c9964f790867e6cda8542789136b85/1750704708/hls_264_master.m3u8?t=1639001817",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/256864004/movie.293x165.jpg?t=1639001817"
+   },
+   {
+    "name": "Announce Trailer EN",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1593500/403894/7384f0ba313529b3ea8a43609715cb6991785267/1750708225/hls_264_master.m3u8?t=1634742079",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/256852991/movie.293x165.jpg?t=1634742079"
+   }
+  ],
+  "achTotal": 37,
+  "ach": [
+   {
+    "name": "Father and Son",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1593500/9dd96851cbfa508d1a3a3b7b2fb837a9cc22dbbc.jpg"
+   },
+   {
+    "name": "The Journey Begins",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1593500/8017a315dee83a8dc52e046c77960a1832b66074.jpg"
+   },
+   {
+    "name": "A New Friend",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1593500/29a0d59563c648d6dd0d88b6375f6caf5c3a9c0a.jpg"
+   },
+   {
+    "name": "Feels Like Home",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1593500/b49a5ca29ec12bd768aa35c5337c78630a08fc9b.jpg"
+   },
+   {
+    "name": "Dragon Slayer",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1593500/38e3847c83c8e452741159ec935883a722dacaed.jpg"
+   },
+   {
+    "name": "Troubling Consequences",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1593500/79d586813dbe614ea56437bdb411196f6549768f.jpg"
+   },
+   {
+    "name": "Hello, Old Friend",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1593500/4f29997250648a1d6d5712c5a78d16adafbf1af0.jpg"
+   },
+   {
+    "name": "Promise Fulfilled",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1593500/e70689b1dfc201feecfd8314edc60b0d14d92e54.jpg"
+   },
+   {
+    "name": "Round 2",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1593500/bb7a3475524856d64f78805190f9bdff8bff01f6.jpg"
+   },
+   {
+    "name": "Past Haunts",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1593500/74d20177e407458fc5b62be0e45c6d9a479b323c.jpg"
+   }
+  ]
+ },
+ {
+  "appid": 1174180,
+  "name": "Red Dead Redemption 2",
+  "short": "亚瑟·摩根和范德林德帮众是一群逃亡在外的亡命之徒。联邦侦探和赏金猎人在他们的身后穷追不舍，亚瑟一行人必须在广袤蛮荒的腹地上四处劫掠、挣扎求生。",
+  "developers": [
+   "Rockstar Games"
+  ],
+  "publishers": [
+   "Rockstar Games"
+  ],
+  "genres": [
+   "动作",
+   "冒险"
+  ],
+  "release": "2019 年 12 月 5 日",
+  "header": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1174180/header.jpg?t=1759502961",
+  "bg": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1174180/page_bg_raw.jpg?t=1759502961",
+  "screens": [
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1174180/ss_66b553f4c209476d3e4ce25fa4714002cc914c4f.1920x1080.jpg?t=1759502961",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1174180/ss_bac60bacbf5da8945103648c08d27d5e202444ca.1920x1080.jpg?t=1759502961",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1174180/ss_668dafe477743f8b50b818d5bbfcec669e9ba93e.1920x1080.jpg?t=1759502961",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1174180/ss_4ce07ae360b166f0f650e9a895a3b4b7bf15e34f.1920x1080.jpg?t=1759502961",
+   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1174180/ss_d1a8f5a69155c3186c65d1da90491fcfd43663d9.1920x1080.jpg?t=1759502961"
+  ],
+  "movies": [
+   {
+    "name": "RDR2 Launch Trailer (HANS)",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1174180/254774/265181513795db559be889b770994386d1bf3672/1750634272/hls_264_master.m3u8?t=1574881290",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/256768378/movie.293x165.jpg?t=1574881290"
+   },
+   {
+    "name": "RDR2 60 FPS Trailer (HANS)",
+    "hls": "https://video.akamai.steamstatic.com/store_trailers/1174180/254773/8d3c6cb43ce03440b9d594e1f89ffb3588362388/1750634265/hls_264_master.m3u8?t=1574881300",
+    "thumb": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/256768377/movie.293x165.jpg?t=1574881300"
+   }
+  ],
+  "achTotal": 51,
+  "ach": [
+   {
+    "name": "重归泥土",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1174180/3f5b6b4295a58d39b7619e5723f94b8f475dd81e.jpg"
+   },
+   {
+    "name": "不过皮外伤",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1174180/1d0bdc25d376a74b0ee37355ee32f9eb308dd90c.jpg"
+   },
+   {
+    "name": "去更青的草原",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1174180/cede247d21de983c4d0d8aed8b75d1324cac9bf3.jpg"
+   },
+   {
+    "name": "握手言和",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1174180/ab025f0eacc998f62125d7a7bb186e9fbdd95d24.jpg"
+   },
+   {
+    "name": "冲刷上岸",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1174180/a07e4dac160f638c24ac851ffc0aea19bc51f12d.jpg"
+   },
+   {
+    "name": "叛徒必死",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1174180/79a6c1cb5ac1f88150802768ab8c6a7078d272c1.jpg"
+   },
+   {
+    "name": "事不过三",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1174180/70286589047c58568477e6ba124161d6047cd023.jpg"
+   },
+   {
+    "name": "救赎",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1174180/94fa0722da3453c6cd222b97b77880c29f7dc97c.jpg"
+   },
+   {
+    "name": "牛仔建筑工",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1174180/d2fdc9461799c466b1ff7a9f3666cd2dbb4f61e3.jpg"
+   },
+   {
+    "name": "无尽的夏日",
+    "icon": "https://shared.akamai.steamstatic.com/community_assets/images/apps/1174180/caca2e3bed70ec5ce18c7d7e9a261aef5cf55737.jpg"
+   }
+  ]
+ }
+]

@@ -1,0 +1,4 @@
+{
+  // Reinstall when the prototype's dependency metadata changes.
+  "installOn": ["design/package.json", "design/pnpm-lock.yaml"]
+}

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+(cd design && pnpm install --frozen-lockfile && pnpm run build)
+[[ -d "design/dist" ]] || {
+  echo "Expected build output at design/dist" >&2
+  exit 1
+}
+figma make deploy --build-dir "design/dist"

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../../design"
+exec pnpm exec vite --port "$PORT" --host --strictPort
