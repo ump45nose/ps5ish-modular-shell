@@ -1,5 +1,16 @@
 ﻿> 2026-09-11：默认影视入口已改为“影视 → 服务图标 → 全屏 Emby 网页”，旧原生浏览说明为历史实现。当前说明见 [影视网页重写](docs/media-web-20260911.md)。
 
+## SOFALUD · 开发中的大屏前端
+
+SOFALUD 是面向客厅大屏的 PC 游戏前端。横向移动封面上的焦点，背景和游戏标志跟着换。一眼看到现在选中的是哪款游戏，坐远一点也能认出来。
+
+SOFALUD brings the PC game library to a living-room display. Move along the cover rail and the selected game gives the whole screen its artwork and logo. You can tell what’s in focus from the couch.
+
+宣传片展示本地独立开发候选。此公开分支当前仍提供下述 Modular Shell 0.8.0 Playnite 扩展；独立 SOFALUD 的源码和发行包待后续发布。
+
+The promo shows a local standalone development build. This public branch currently provides the Modular Shell 0.8.0 Playnite extension documented below. Standalone SOFALUD source and releases will follow.
+
+
 # Modular Shell 0.8.0 本机开发版
 
 工程已推进到 M6 独立快捷面板首版：游戏首页/详情/设置、可组合主题、本地及 Emby 素材预览、独立成就适配、原生影视浏览与正片播放、个人笔记面板。
