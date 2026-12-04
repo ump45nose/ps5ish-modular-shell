@@ -508,7 +508,7 @@ where
         .query_pairs()
         .find(|(k, _)| k == "l")
         .map(|(_, v)| v.into_owned());
-    let is_stats = url.path().contains("/stats/");
+    let is_stats = url.path().contains("/stats/") || url.path().contains("/achievements");
     for redirects in 0..=3 {
         let response = send(url.clone(), format!("steamLoginSecure={cookie}")).await?;
         if !response.status().is_redirection() {
@@ -530,14 +530,15 @@ where
                 false,
             ));
         }
-        if is_stats && !url.path().contains("/stats/") {
+        let on_stats_path = url.path().contains("/stats/") || url.path().contains("/achievements");
+        if is_stats && !on_stats_path {
             return Err(error(
                 ErrorCode::NotFound,
                 "Steam game has no achievements",
                 false,
             ));
         }
-        if url.path().contains("/stats/") && (want_xml || want_lang.is_some()) {
+        if on_stats_path && (want_xml || want_lang.is_some()) {
             let has_xml = url.query_pairs().any(|(k, _)| k == "xml");
             let has_lang = url.query_pairs().any(|(k, _)| k == "l");
             if (want_xml && !has_xml) || (want_lang.is_some() && !has_lang) {
@@ -722,7 +723,7 @@ impl SteamApi for SteamHttpClient {
             valid_app_id(app)?;
             // Use the authenticated React SSR achievements page (?l=schinese) instead of
             // deprecated ?xml=1, which ignores steamLoginSecure on private game details.
-            community_response(self.current_client()?, &format!("https://steamcommunity.com/profiles/{id}/stats/appid/{app}/achievements/?l=schinese"), cookie).await
+            community_response(self.current_client()?, &format!("https://steamcommunity.com/profiles/{id}/achievements/{app}?l=schinese"), cookie).await
         })
     }
     fn fetch_avatar<'a>(&'a self, id: &'a str, value: &'a str) -> PortFuture<'a, AssetDescriptor> {
