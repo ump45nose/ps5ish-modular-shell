@@ -7,6 +7,20 @@ fn psn_native_trophies_tokens_profile_and_titles() {
         parse_psn_npsso_json(br#"{"npsso":"secret"}"#).unwrap(),
         "secret"
     );
+    assert_eq!(
+        parse_psn_npsso_input(br#"{"npsso":"secret1234567890"}"#).unwrap(),
+        "secret1234567890"
+    );
+    assert_eq!(
+        parse_psn_npsso_input(b"  abcd1234EFGH5678ijkl9012MNOP3456  ").unwrap(),
+        "abcd1234EFGH5678ijkl9012MNOP3456"
+    );
+    assert_eq!(
+        parse_psn_npsso_input(b"npsso=abcd1234EFGH5678ijkl9012MNOP3456").unwrap(),
+        "abcd1234EFGH5678ijkl9012MNOP3456"
+    );
+    assert!(parse_psn_npsso_input(b"short").is_err());
+    assert!(parse_psn_npsso_input(b"has spaces in token 123456").is_err());
     let token = parse_psn_token_response(
         br#"{"access_token":"secret","refresh_token":"refresh","expires_in":3600}"#,
     )

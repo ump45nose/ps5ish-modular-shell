@@ -87,7 +87,8 @@ interface CatDef {
 type KbTarget =
   | { kind: "pluginApiKey"; pluginId: string; pluginName: string }
   | { kind: "pluginBinaryPath"; pluginId: string; pluginName: string }
-  | { kind: "appProxyUrl" };
+  | { kind: "appProxyUrl" }
+  | { kind: "psnNpsso" };
 
 const PROVIDER_META: Record<
   AccountProvider,
@@ -777,7 +778,7 @@ export function Settings({ nav, initialCat }: { nav: Nav; initialCat?: string })
           ];
         }
 
-        return [
+        const rows: SettingItem[] = [
           {
             k: `${provider}_login`,
             group: pIdx === 0 ? "平台账号" : undefined,
@@ -795,6 +796,31 @@ export function Settings({ nav, initialCat }: { nav: Nav; initialCat?: string })
             },
           },
         ];
+        if (provider === "psn") {
+          rows.push(
+            {
+              k: "psn_npsso_login",
+              label: "浏览器 NPSSO 令牌登录（推荐）",
+              desc: "若内置窗口提示「无法连接到服务器」，先在普通浏览器登录 playstation.com，再复制 ca.account.sony.com/api/v1/ssocookie 内容粘贴",
+              kind: "nav",
+              spec: { type: "action" },
+              valueText: "粘贴令牌",
+              onActivate: () => {
+                setKbDraft("");
+                setKbTarget({ kind: "psnNpsso" });
+              },
+            },
+            {
+              k: "psn_open_ssocookie",
+              label: "在系统浏览器打开 PSN 令牌页",
+              desc: "请先在系统浏览器完成 playstation.com 登录，再打开此页复制返回的 JSON 或 64 位 npsso 令牌",
+              kind: "ext",
+              valueText: "打开网页",
+              onActivate: () => void api.systemOpenExternalUrl("psn_ssocookie").catch(() => {}),
+            },
+          );
+        }
+        return rows;
       },
     );
 
@@ -1624,6 +1650,15 @@ export function Settings({ nav, initialCat }: { nav: Nav; initialCat?: string })
       } catch {
         // bridge toast
       }
+    } else if (target.kind === "psnNpsso") {
+      if (!trimmed) return;
+      try {
+        await api.accountsSubmitPsnNpsso(trimmed);
+        toast.push({ kind: "info", title: "PlayStation (PSN) 已连接", body: "正在同步奖杯数据" });
+        void loadAccounts();
+      } catch {
+        // bridge toast
+      }
     }
   };
 
@@ -1860,19 +1895,23 @@ export function Settings({ nav, initialCat }: { nav: Nav; initialCat?: string })
                 ? `输入 ${kbTarget.pluginName} API Key（仅安全写入）`
                 : kbTarget.kind === "appProxyUrl"
                   ? "设置软件代理端口 / 地址（留空清除）"
-                  : `配置 ${kbTarget.pluginName} 的 yt-dlp 路径`
+                  : kbTarget.kind === "psnNpsso"
+                    ? "粘贴 PlayStation NPSSO 令牌（或 ssocookie 页面整段 JSON）"
+                    : `配置 ${kbTarget.pluginName} 的 yt-dlp 路径`
             }
             value={kbDraft}
             onChange={setKbDraft}
             onDone={(val) => void handleKbDone(val)}
             onClose={() => setKbTarget(null)}
-            secure={kbTarget.kind === "pluginApiKey"}
+            secure={kbTarget.kind === "pluginApiKey" || kbTarget.kind === "psnNpsso"}
             placeholder={
               kbTarget.kind === "pluginApiKey"
                 ? "输入后安全保存，不显示明文"
                 : kbTarget.kind === "appProxyUrl"
                   ? APP_PROXY_PLACEHOLDER
-                  : "例如 C:\\Tools\\yt-dlp.exe"
+                  : kbTarget.kind === "psnNpsso"
+                    ? "支持粘贴 {\"npsso\":\"...\"} 或 64 位 npsso 令牌"
+                    : "例如 C:\\Tools\\yt-dlp.exe"
             }
             suggestions={kbTarget.kind === "appProxyUrl" ? APP_PROXY_SUGGESTIONS : undefined}
           />

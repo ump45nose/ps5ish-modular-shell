@@ -1771,6 +1771,60 @@ pub async fn accounts_disconnect(
 }
 
 #[tauri::command]
+pub async fn accounts_submit_psn_npsso(
+    app: tauri::AppHandle,
+    window: WebviewWindow,
+    input: String,
+) -> Result<Commit, IpcError> {
+    main_only(window.label())?;
+    let npsso = accounts::parse_psn_npsso_input(input.as_bytes()).map_err(|_| {
+        error(
+            ErrorCode::InvalidArgument,
+            "NPSSO 格式无效：请粘贴 ca.account.sony.com/api/v1/ssocookie 返回的完整内容或 64 位 npsso 令牌",
+        )
+    })?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let client = shell_win::platform_accounts::PlatformAccountClient::new()?;
+        let session = tauri::async_runtime::block_on(client.login(AccountProvider::Psn, &npsso))
+            .map_err(|err| {
+                let message = match err.code {
+                    ErrorCode::AccessDenied => {
+                        "NPSSO 令牌无效或已过期，请先在系统浏览器登录 playstation.com 后重新打开 ssocookie 页面复制"
+                    }
+                    _ => platform_diagnostic(err.code),
+                };
+                error(err.code, message)
+            })?;
+        let session_bytes = serde_json::to_vec(&session)
+            .map_err(|_| error(ErrorCode::Corrupt, "平台授权数据无效"))?;
+        let runtimes = app.state::<AccountRuntime>();
+        let runtime = runtimes.provider(AccountProvider::Psn);
+        let generation = {
+            let _guard = runtime
+                .gate
+                .lock()
+                .map_err(|_| error(ErrorCode::Io, "账号状态不可用"))?;
+            let generation = runtime.generation.fetch_add(1, Ordering::SeqCst) + 1;
+            app.state::<Arc<SecretVault>>()
+                .set(secret_key(AccountProvider::Psn), &session_bytes)?;
+            if let Ok(mut last) = runtime.last_error.lock() {
+                *last = None;
+            }
+            generation
+        };
+        if let Some(auth) = app.get_webview_window("psn-auth") {
+            let _ = auth.clear_all_browsing_data();
+            let _ = auth.close();
+        }
+        let commit = event(&app.state::<AppCoordinator>())?;
+        let _ = spawn_provider_sync(app.clone(), AccountProvider::Psn, generation);
+        Ok(commit)
+    })
+    .await
+    .map_err(|_| error(ErrorCode::Io, "PSN 令牌登录失败"))?
+}
+
+#[tauri::command]
 pub async fn accounts_begin_login(
     app: tauri::AppHandle,
     window: WebviewWindow,

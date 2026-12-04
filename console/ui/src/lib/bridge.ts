@@ -156,7 +156,7 @@ export type OsSettingsTarget =
   | "windows_update"
   | "storage"
   | "apps";
-export type ExternalLinkTarget = "steamgriddb_api" | "ytdlp_releases";
+export type ExternalLinkTarget = "steamgriddb_api" | "ytdlp_releases" | "psn_ssocookie";
 
 export type GamepadAction =
   | "up"
@@ -1151,6 +1151,8 @@ export const api = {
     call<Read<AccountView[]>>("accounts_list", undefined, opts),
   accountsBeginLogin: (provider: AccountProvider) =>
     call<Commit>("accounts_begin_login", { provider }),
+  accountsSubmitPsnNpsso: (input: string) =>
+    call<Commit>("accounts_submit_psn_npsso", { input }),
   accountsDisconnect: (provider: AccountProvider) =>
     call<Commit>("accounts_disconnect", { provider }),
   accountsSync: (provider: AccountProvider) =>

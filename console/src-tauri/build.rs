@@ -8,6 +8,7 @@ const COMMANDS: &[&str] = &[
     "plugins_run_media_sync",
     "accounts_list",
     "accounts_begin_login",
+    "accounts_submit_psn_npsso",
     "accounts_disconnect",
     "accounts_sync",
     "accounts_import_avatar",

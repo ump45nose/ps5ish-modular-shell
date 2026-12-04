@@ -523,6 +523,7 @@ fn external_url(target: ExternalLinkTarget) -> &'static str {
     match target {
         ExternalLinkTarget::SteamgriddbApi => "https://www.steamgriddb.com/profile/preferences/api",
         ExternalLinkTarget::YtdlpReleases => "https://github.com/yt-dlp/yt-dlp/releases",
+        ExternalLinkTarget::PsnSsoCookie => "https://ca.account.sony.com/api/v1/ssocookie",
     }
 }
 fn settings_uri(target: OsSettingsTarget) -> &'static str {
@@ -555,6 +556,11 @@ mod tests {
                 ExternalLinkTarget::YtdlpReleases,
                 "\"ytdlp_releases\"",
                 "https://github.com/yt-dlp/yt-dlp/releases",
+            ),
+            (
+                ExternalLinkTarget::PsnSsoCookie,
+                "\"psn_ssocookie\"",
+                "https://ca.account.sony.com/api/v1/ssocookie",
             ),
         ] {
             assert_eq!(serde_json::to_string(&target).unwrap(), name);

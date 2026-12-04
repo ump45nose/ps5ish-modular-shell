@@ -853,6 +853,7 @@ pub fn run() -> Result<(), String> {
             commands::plugins::plugins_run_media_sync,
             commands::accounts::accounts_list,
             commands::accounts::accounts_begin_login,
+            commands::accounts::accounts_submit_psn_npsso,
             commands::accounts::accounts_disconnect,
             commands::accounts::accounts_sync,
             commands::accounts::accounts_import_avatar,
@@ -931,6 +932,7 @@ pub fn run() -> Result<(), String> {
                 .window("main")
                 .permission("allow-accounts-list")
                 .permission("allow-accounts-begin-login")
+                .permission("allow-accounts-submit-psn-npsso")
                 .permission("allow-accounts-disconnect")
                 .permission("allow-accounts-sync")
                 .permission("allow-accounts-import-avatar")

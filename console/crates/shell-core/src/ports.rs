@@ -145,6 +145,8 @@ pub enum OsSettingsTarget {
 pub enum ExternalLinkTarget {
     SteamgriddbApi,
     YtdlpReleases,
+    #[serde(rename = "psn_ssocookie")]
+    PsnSsoCookie,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InstallPlan {

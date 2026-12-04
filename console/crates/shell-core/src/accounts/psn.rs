@@ -39,6 +39,31 @@ pub struct PsnTrophyDetails {
 pub fn parse_psn_npsso_json(bytes: &[u8]) -> Result<String, CoreError> {
     string(&json(bytes)?, "npsso")
 }
+/// Accepts either the JSON body from `ca.account.sony.com/api/v1/ssocookie`
+/// (`{"npsso":"..."}`) or the raw 64-char NPSSO token string pasted by the user.
+pub fn parse_psn_npsso_input(bytes: &[u8]) -> Result<String, CoreError> {
+    let raw = text(bytes)?.trim();
+    if raw.is_empty() {
+        return Err(corrupt());
+    }
+    if raw.starts_with('{') {
+        return parse_psn_npsso_json(raw.as_bytes());
+    }
+    let cleaned = raw
+        .strip_prefix("npsso=")
+        .unwrap_or(raw)
+        .trim()
+        .trim_matches('"');
+    if (16..=512).contains(&cleaned.len())
+        && cleaned
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+    {
+        Ok(cleaned.to_owned())
+    } else {
+        Err(corrupt())
+    }
+}
 pub fn parse_psn_token_response(bytes: &[u8]) -> Result<PsnTokenResponse, CoreError> {
     let v = json(bytes)?;
     Ok(PsnTokenResponse {
