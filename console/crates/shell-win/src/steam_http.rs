@@ -537,12 +537,12 @@ where
                 false,
             ));
         }
-        if want_xml && url.path().contains("/stats/") {
+        if url.path().contains("/stats/") && (want_xml || want_lang.is_some()) {
             let has_xml = url.query_pairs().any(|(k, _)| k == "xml");
             let has_lang = url.query_pairs().any(|(k, _)| k == "l");
-            if !has_xml || (want_lang.is_some() && !has_lang) {
+            if (want_xml && !has_xml) || (want_lang.is_some() && !has_lang) {
                 let mut pairs = url.query_pairs_mut();
-                if !has_xml {
+                if want_xml && !has_xml {
                     pairs.append_pair("xml", "1");
                 }
                 if let Some(lang) = want_lang.as_deref() {
@@ -720,7 +720,9 @@ impl SteamApi for SteamHttpClient {
         Box::pin(async move {
             valid_cookie(id, cookie)?;
             valid_app_id(app)?;
-            community_response(self.current_client()?, &format!("https://steamcommunity.com/profiles/{id}/stats/appid/{app}/achievements/?xml=1&l=schinese"), cookie).await
+            // Use the authenticated React SSR achievements page (?l=schinese) instead of
+            // deprecated ?xml=1, which ignores steamLoginSecure on private game details.
+            community_response(self.current_client()?, &format!("https://steamcommunity.com/profiles/{id}/stats/appid/{app}/achievements/?l=schinese"), cookie).await
         })
     }
     fn fetch_avatar<'a>(&'a self, id: &'a str, value: &'a str) -> PortFuture<'a, AssetDescriptor> {

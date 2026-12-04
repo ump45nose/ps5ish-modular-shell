@@ -783,6 +783,179 @@ pub fn parse_steam_games_xml(bytes: &[u8]) -> Result<Vec<SteamWebOwnedGame>, Cor
     }
     Ok(result)
 }
+fn steam_ssr_icon_url(app_id: u64, filename: Option<&str>) -> Option<String> {
+    let name = filename?.trim();
+    if name.is_empty()
+        || name.len() > 256
+        || !name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+    {
+        return None;
+    }
+    Some(format!(
+        "https://shared.fastly.steamstatic.com/community_assets/images/apps/{app_id}/{name}"
+    ))
+}
+
+/// Parses Steam's React SSR achievements page (`window.SSR.renderContext.queryData`).
+/// Unlike the deprecated `?xml=1` endpoint, the SSR HTML honors `steamLoginSecure`
+/// for private/friends-only game details and includes localized Chinese names,
+/// exact unlock timestamps, hidden flags, and global rarity percentages in one request.
+pub fn parse_steam_achievements_ssr(bytes: &[u8]) -> Result<Vec<TrophyItem>, CoreError> {
+    if bytes.len() > 8 * 1024 * 1024 {
+        return Err(corrupt());
+    }
+    let html = std::str::from_utf8(bytes).map_err(|_| corrupt())?;
+    let raw_query_data = extract_json_string_field(html, "\"queryData\":\"").ok_or_else(corrupt)?;
+    let query_data: serde_json::Value =
+        serde_json::from_str(&raw_query_data).map_err(|_| corrupt())?;
+    let queries = query_data
+        .get("queries")
+        .and_then(|v| v.as_array())
+        .ok_or_else(corrupt)?;
+
+    let mut schema_data: Option<&serde_json::Value> = None;
+    let mut user_data: Option<&serde_json::Value> = None;
+    let mut global_data: Option<&serde_json::Value> = None;
+    for q in queries {
+        let Some(key) = q.get("queryKey").and_then(|v| v.as_array()) else {
+            continue;
+        };
+        if key.first().and_then(|v| v.as_str()) != Some("achievements") {
+            continue;
+        }
+        let kind = key.get(2).and_then(|v| v.as_str()).unwrap_or("");
+        let Some(data) = q.pointer("/state/data") else {
+            continue;
+        };
+        match kind {
+            "schema_v2" => schema_data = Some(data),
+            "user_achievements" => user_data = Some(data),
+            "globalpercentages" => global_data = Some(data),
+            _ => {}
+        }
+    }
+
+    let schema = schema_data.ok_or_else(|| {
+        CoreError::new(
+            ErrorCode::NotFound,
+            "Steam game has no achievements",
+            false,
+        )
+    })?;
+    let app_id = schema
+        .get("appid")
+        .and_then(|v| v.as_u64())
+        .ok_or_else(corrupt)?;
+    let groups = schema
+        .get("groups")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| {
+            CoreError::new(
+                ErrorCode::NotFound,
+                "Steam game has no achievements",
+                false,
+            )
+        })?;
+    let user_map = user_data
+        .and_then(|d| d.get("achievements"))
+        .and_then(|v| v.as_object());
+    let global_map = global_data
+        .and_then(|d| d.get("percentages"))
+        .and_then(|v| v.as_object());
+
+    let mut result = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    for group in groups {
+        let Some(achievements) = group.get("achievements").and_then(|v| v.as_array()) else {
+            continue;
+        };
+        for ach in achievements {
+            let Some(api_name) = ach
+                .get("api_name")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+            else {
+                continue;
+            };
+            if !seen.insert(api_name.to_ascii_lowercase()) {
+                continue;
+            }
+            let internal_key = ach
+                .get("internal_key")
+                .and_then(|v| v.as_u64())
+                .map(|n| n.to_string());
+            let user_entry = internal_key
+                .as_deref()
+                .and_then(|k| user_map.and_then(|m| m.get(k)));
+            let unlocked = user_entry
+                .and_then(|u| u.get("unlocked"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let unlocked_at = if unlocked {
+                user_entry
+                    .and_then(|u| u.get("unlock_time"))
+                    .and_then(|v| v.as_i64())
+                    .filter(|s| *s > 0)
+                    .and_then(|s| s.checked_mul(1000))
+                    .filter(|ms| chrono::DateTime::from_timestamp_millis(*ms).is_some())
+            } else {
+                None
+            };
+            let global_percent = internal_key
+                .as_deref()
+                .and_then(|k| global_map.and_then(|m| m.get(k)))
+                .and_then(|v| v.as_f64())
+                .filter(|p| p.is_finite() && (0.0..=100.0).contains(p));
+            let tier = match global_percent {
+                Some(p) if p <= 5.0 => Tier::Gold,
+                Some(p) if p <= 20.0 => Tier::Silver,
+                _ => Tier::Bronze,
+            };
+            let hidden = ach.get("hidden").and_then(|v| v.as_bool()).unwrap_or(false);
+            let name = ach
+                .get("name")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or(api_name)
+                .to_owned();
+            let description = ach
+                .get("description")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_owned();
+            let icon_file = ach
+                .get(if unlocked {
+                    "icon_achieved"
+                } else {
+                    "icon_unachieved"
+                })
+                .and_then(|v| v.as_str())
+                .or_else(|| ach.get("icon_achieved").and_then(|v| v.as_str()));
+            result.push(TrophyItem {
+                api_name: api_name.to_owned(),
+                name,
+                description,
+                tier,
+                hidden,
+                unlocked,
+                unlocked_at,
+                global_percent,
+                icon_url: steam_ssr_icon_url(app_id, icon_file),
+            });
+        }
+    }
+    if result.is_empty() {
+        return Err(CoreError::new(
+            ErrorCode::NotFound,
+            "Steam game has no achievements",
+            false,
+        ));
+    }
+    Ok(result)
+}
+
 pub fn parse_steam_achievements_xml(bytes: &[u8]) -> Result<Vec<TrophyItem>, CoreError> {
     if is_steam_login_page(bytes) {
         return Err(CoreError::new(
@@ -790,6 +963,9 @@ pub fn parse_steam_achievements_xml(bytes: &[u8]) -> Result<Vec<TrophyItem>, Cor
             "Steam community login required",
             false,
         ));
+    }
+    if bytes.windows(12).any(|w| w == b"\"queryData\":") {
+        return parse_steam_achievements_ssr(bytes);
     }
     if let Ok(text) = std::str::from_utf8(&bytes[..bytes.len().min(64 * 1024)]) {
         let lower = text.to_ascii_lowercase();
@@ -1034,5 +1210,82 @@ mod html_games_tests {
         assert_eq!(parsed.games[1].trophy_total, None);
         assert!(parsed.achievement_apps.contains("1086940"));
         assert!(!parsed.achievement_apps.contains("294100"));
+    }
+
+    #[test]
+    fn parses_steam_achievements_ssr_query_data() {
+        let inner = serde_json::json!({
+            "queries": [
+                {
+                    "queryKey": ["achievements", 2358720, "schema_v2"],
+                    "state": {
+                        "data": {
+                            "appid": 2358720,
+                            "groups": [{
+                                "achievements": [
+                                    {
+                                        "internal_key": 2048,
+                                        "api_name": "81001",
+                                        "name": "下降尘凡第一难",
+                                        "description": "听罢老猴子的故事，该起程了。",
+                                        "hidden": false,
+                                        "icon_achieved": "aaa.jpg",
+                                        "icon_unachieved": "bbb.jpg"
+                                    },
+                                    {
+                                        "internal_key": 2049,
+                                        "api_name": "81081",
+                                        "name": "全始全终八十一难",
+                                        "description": "九九归真，难满功成。",
+                                        "hidden": true,
+                                        "icon_achieved": "ccc.jpg",
+                                        "icon_unachieved": "ddd.jpg"
+                                    }
+                                ]
+                            }]
+                        }
+                    }
+                },
+                {
+                    "queryKey": ["achievements", 2358720, "user_achievements", "76561198855133688"],
+                    "state": {
+                        "data": {
+                            "achievements": {
+                                "2048": { "internal_key": 2048, "unlocked": true, "unlock_time": 1724153871 }
+                            }
+                        }
+                    }
+                },
+                {
+                    "queryKey": ["achievements", 2358720, "globalpercentages"],
+                    "state": {
+                        "data": {
+                            "percentages": { "2048": 97.7, "2049": 4.2 }
+                        }
+                    }
+                }
+            ]
+        });
+        let wrapper = serde_json::json!({ "renderContext": { "queryData": inner.to_string() } });
+        let html = format!("<html><script>window.SSR={wrapper};</script></html>");
+        let items = parse_steam_achievements_xml(html.as_bytes()).unwrap();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].api_name, "81001");
+        assert_eq!(items[0].name, "下降尘凡第一难");
+        assert!(items[0].unlocked);
+        assert_eq!(items[0].unlocked_at, Some(1724153871_000));
+        assert_eq!(items[0].tier, Tier::Bronze);
+        assert_eq!(
+            items[0].icon_url.as_deref(),
+            Some("https://shared.fastly.steamstatic.com/community_assets/images/apps/2358720/aaa.jpg")
+        );
+        assert_eq!(items[1].api_name, "81081");
+        assert!(!items[1].unlocked);
+        assert!(items[1].hidden);
+        assert_eq!(items[1].tier, Tier::Gold);
+        assert_eq!(
+            items[1].icon_url.as_deref(),
+            Some("https://shared.fastly.steamstatic.com/community_assets/images/apps/2358720/ddd.jpg")
+        );
     }
 }
