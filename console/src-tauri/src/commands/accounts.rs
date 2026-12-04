@@ -1427,8 +1427,6 @@ fn platform_begin_login(
     let worker = app.clone();
     std::thread::spawn(move || {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(600);
-        let mut last_psn_cookies = None;
-        let mut psn_attempts = 0;
         let mut psn_redirected_to_sso = false;
         loop {
             let runtimes = worker.state::<AccountRuntime>();
@@ -1447,48 +1445,24 @@ fn platform_begin_login(
                 let _ = event(&worker.state::<AppCoordinator>());
                 break;
             }
-            let mut detected_npsso = None;
-            if provider == AccountProvider::Psn {
+            // Never replay WebView cookies through reqwest before sign-in completes:
+            // replaying Akamai _abck cookies from a non-browser TLS fingerprint poisons
+            // the session and causes ca.account.sony.com POST /api/v1/ssocookie to 403.
+            if provider == AccountProvider::Psn
+                && !psn_redirected_to_sso
+                && auth.url().ok().is_some_and(|u| {
+                    matches!(
+                        u.host_str(),
+                        Some("www.playstation.com" | "my.playstation.com")
+                    ) && !u.path().contains("/support")
+                        && !u.path().contains("/legal")
+                })
+            {
                 let sony: tauri::Url = "https://ca.account.sony.com/api/v1/ssocookie"
                     .parse()
                     .expect("constant URL");
-                if let Ok(mut cookies) = auth.cookies_for_url(sony.clone()) {
-                    cookies.sort_by(|a, b| a.name().cmp(b.name()));
-                    let header = cookies
-                        .iter()
-                        .map(|c| format!("{}={}", c.name(), c.value()))
-                        .collect::<Vec<_>>()
-                        .join("; ");
-                    let fingerprint = Sha256::digest(header.as_bytes());
-                    if last_psn_cookies.as_ref() != Some(&fingerprint) {
-                        last_psn_cookies = Some(fingerprint);
-                        psn_attempts = 0;
-                    }
-                    if !header.is_empty() && psn_attempts < 3 {
-                        psn_attempts += 1;
-                        let result = shell_win::platform_accounts::PlatformAccountClient::new()
-                            .and_then(|client| {
-                                tauri::async_runtime::block_on(client.psn_npsso(&header))
-                            });
-                        match result {
-                            Ok(npsso) => detected_npsso = Some(npsso),
-                            Err(e) if e.code == ErrorCode::Network => (),
-                            Err(_) => psn_attempts = 3,
-                        }
-                    }
-                }
-                if detected_npsso.is_none()
-                    && !psn_redirected_to_sso
-                    && auth.url().ok().is_some_and(|u| {
-                        matches!(
-                            u.host_str(),
-                            Some("www.playstation.com" | "my.playstation.com")
-                        )
-                    })
-                {
-                    psn_redirected_to_sso = true;
-                    let _ = auth.navigate(sony);
-                }
+                psn_redirected_to_sso = true;
+                let _ = auth.navigate(sony);
             }
             let result=auth.url().ok().filter(|url|auth_result_page(provider,url)).and_then(|url| {
                 if provider==AccountProvider::Xbox {return Some(url.to_string());}
@@ -1499,17 +1473,15 @@ fn platform_begin_login(
                 let text:Option<String>=serde_json::from_str(&raw).ok()?;
                 text.filter(|s|s.len()<=8*1024*1024)
             });
-            let parsed = detected_npsso.or_else(|| {
-                result.and_then(|s| match provider {
-                    AccountProvider::Psn => accounts::parse_psn_npsso_json(s.as_bytes()).ok(),
-                    AccountProvider::Epic => accounts::parse_epic_redirect_code(s.as_bytes())
-                        .ok()
-                        .map(|code| serde_json::json!({"authorizationCode":code}).to_string()),
-                    AccountProvider::Xbox => accounts::parse_xbox_redirect_fragment(s.as_bytes())
-                        .ok()
-                        .map(|_| s),
-                    _ => None,
-                })
+            let parsed = result.and_then(|s| match provider {
+                AccountProvider::Psn => accounts::parse_psn_npsso_json(s.as_bytes()).ok(),
+                AccountProvider::Epic => accounts::parse_epic_redirect_code(s.as_bytes())
+                    .ok()
+                    .map(|code| serde_json::json!({"authorizationCode":code}).to_string()),
+                AccountProvider::Xbox => accounts::parse_xbox_redirect_fragment(s.as_bytes())
+                    .ok()
+                    .map(|_| s),
+                _ => None,
             });
             if let Some(input) = parsed {
                 let outcome = (|| -> Result<(), IpcError> {

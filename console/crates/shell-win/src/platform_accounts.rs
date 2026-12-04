@@ -217,20 +217,6 @@ impl PlatformAccountClient {
         }
         Ok(Self(builder.build().map_err(network)?))
     }
-    pub async fn psn_npsso(&self, cookies: &str) -> Result<String, CoreError> {
-        if cookies.is_empty() || cookies.len() > 16384 || cookies.chars().any(char::is_control) {
-            return Err(fail(ErrorCode::InvalidArgument));
-        }
-        accounts::parse_psn_npsso_json(
-            &bytes(
-                self.0
-                    .get("https://ca.account.sony.com/api/v1/ssocookie")
-                    .header("Cookie", cookies),
-                LIMIT,
-            )
-            .await?,
-        )
-    }
     fn get(
         &self,
         url: impl reqwest::IntoUrl,
