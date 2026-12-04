@@ -183,6 +183,83 @@ fn epic_redirect_token_library_filter_and_xp_rarity() {
         .all(|i| i.unlocked_at == Some(1_793_491_200_000)));
     let locked = parse_epic_achievements(br#"{"achievements":[{"achievementId":"locked","name":"Locked","unlockTime":-1,"xp":100}]}"#).unwrap();
     assert!(!locked[0].unlocked && locked[0].unlocked_at.is_none());
+    let realistic = parse_epic_achievements(
+        &serde_json::to_vec(&json!({
+            "achievements": [
+                {
+                    "achievementId": "CP77.ACT1",
+                    "unlocked": false,
+                    "unlockTime": "",
+                    "unlockedDisplayName": "The Fool",
+                    "lockedDisplayName": "",
+                    "unlockedDescription": "Become a mercenary.\nWelcome to Night City.",
+                    "lockedDescription": null,
+                    "isHidden": false,
+                    "xp": 50,
+                    "rarity": ""
+                },
+                {
+                    "achievementId": "CP77:SECRET",
+                    "unlocked": false,
+                    "unlockTime": "not-used-when-locked",
+                    "unlockedDisplayName": "Hidden Ending",
+                    "lockedDisplayName": null,
+                    "isHidden": true,
+                    "xp": 100
+                }
+            ]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(realistic.len(), 2);
+    assert_eq!(realistic[0].api_name, "CP77.ACT1");
+    assert_eq!(realistic[0].name, "The Fool");
+    assert_eq!(
+        realistic[0].description,
+        "Become a mercenary.\nWelcome to Night City."
+    );
+    assert_eq!(realistic[1].name, "隐藏成就");
+    assert!(!realistic[1].unlocked);
+}
+
+#[test]
+fn xbox_and_psn_accept_multiline_descriptions_and_empty_optional_media() {
+    let profile = parse_xbox_profile(
+        br#"{"profileUsers":[{"id":"123","settings":[{"id":"Gamertag","value":"Player"},{"id":"GameDisplayPicRaw","value":""}]}]}"#,
+    )
+    .unwrap();
+    assert!(profile.avatar_url.is_none());
+    let xbox_items = parse_xbox_achievements(
+        &serde_json::to_vec(&json!({
+            "achievements": [{
+                "id": "ach.1",
+                "name": "Veteran",
+                "description": "Finish Act 1.\r\nNo deaths.",
+                "progressState": "NotStarted",
+                "progression": {"timeUnlocked": ""},
+                "mediaAssets": [{"type": "Icon", "url": ""}]
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(xbox_items[0].description, "Finish Act 1.\r\nNo deaths.");
+    assert!(xbox_items[0].icon_url().is_none());
+    let psn_details = parse_psn_trophy_details(
+        &serde_json::to_vec(&json!({
+            "trophies": [{
+                "trophyId": 1,
+                "trophyType": "bronze",
+                "trophyName": "Explorer",
+                "trophyDetail": "Line 1\nLine 2",
+                "earned": false
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(psn_details.items[0].description, "Line 1\nLine 2");
 }
 
 #[test]

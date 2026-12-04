@@ -139,6 +139,9 @@ fn apply_platform_refresh(
             *cache = Some(fresh);
             (true, None)
         }
+        Err(ref err) if err.code == ErrorCode::NotFound && cache.is_none() => {
+            (false, Some("这款游戏暂无在线成就".into()))
+        }
         Err(_) => (
             false,
             Some("在线成就刷新失败，显示已有离线缓存；请检查网络或重新登录".into()),
@@ -1307,6 +1310,17 @@ mod tests {
         assert_eq!(old, Some(psn));
         let reason = reason.unwrap();
         assert!(!reason.contains("secret-token") && !reason.contains("https://"));
+        let mut none_cache = None;
+        let (live_nf, reason_nf) = apply_platform_refresh(
+            &mut none_cache,
+            Err(IpcError {
+                code: ErrorCode::NotFound,
+                message: "Platform account request failed".into(),
+                retryable: false,
+            }),
+        );
+        assert!(!live_nf);
+        assert_eq!(reason_nf.as_deref(), Some("这款游戏暂无在线成就"));
         assert!(trophies::load_platform_cache(
             &fs,
             &root,

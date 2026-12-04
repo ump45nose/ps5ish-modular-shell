@@ -14,6 +14,10 @@ const LIMIT: usize = 8 * 1024 * 1024;
 const PSN_AUTH: &str = "https://ca.account.sony.com/api/authz/v3/oauth";
 const PSN_BASIC: &str =
     "Basic MDk1MTUxNTktNzIzNy00MzcwLTliNDAtMzgwNmU2N2MwODkxOnVjUGprYTV0bnRCMktxc1A=";
+const XBOX_TOKEN: &str = "https://login.live.com/oauth20_token.srf";
+const XBOX_CLIENT: &str = "000000004C12AE6F";
+const XBOX_SCOPE: &str = "service::user.auth.xboxlive.com::MBI_SSL";
+const XBOX_REDIRECT: &str = "https://login.live.com/oauth20_desktop.srf";
 const EPIC_AUTH: &str =
     "https://account-public-service-prod03.ol.epicgames.com/account/api/oauth/token";
 const EPIC_CLIENT: &str = "34a02cf8f4414e29b15921876da36f9a";
@@ -28,11 +32,23 @@ fn fail(code: ErrorCode) -> CoreError {
 fn network(_: reqwest::Error) -> CoreError {
     fail(ErrorCode::Network)
 }
-fn field<'a>(v: &'a Value, key: &str) -> Result<&'a str, CoreError> {
+fn optional_field<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key)
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty() && s.len() <= 16384 && !s.chars().any(char::is_control))
-        .ok_or_else(|| fail(ErrorCode::Corrupt))
+}
+fn field<'a>(v: &'a Value, key: &str) -> Result<&'a str, CoreError> {
+    optional_field(v, key).ok_or_else(|| fail(ErrorCode::Corrupt))
+}
+fn is_truthy_error(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_i64() != Some(0) && n.as_u64() != Some(0),
+        Value::String(s) => !s.trim().is_empty(),
+        Value::Array(a) => !a.is_empty(),
+        Value::Object(o) => !o.is_empty(),
+    }
 }
 fn safe_id(s: &str) -> Result<&str, CoreError> {
     // Reuse the persistence identity validator, including Windows device names.
@@ -53,15 +69,7 @@ fn form(request: RequestBuilder, values: &[(&str, &str)]) -> RequestBuilder {
         .header("Content-Type", "application/x-www-form-urlencoded")
         .body(encoded.query().unwrap_or_default().to_owned())
 }
-async fn bytes(request: RequestBuilder, limit: usize) -> Result<Vec<u8>, CoreError> {
-    let mut response = request.send().await.map_err(network)?;
-    if !response.status().is_success() {
-        return Err(fail(if matches!(response.status().as_u16(), 401 | 403) {
-            ErrorCode::AccessDenied
-        } else {
-            ErrorCode::Network
-        }));
-    }
+async fn read_body(mut response: reqwest::Response, limit: usize) -> Result<Vec<u8>, CoreError> {
     if response.content_length().is_some_and(|n| n > limit as u64) {
         return Err(fail(ErrorCode::Corrupt));
     }
@@ -74,16 +82,114 @@ async fn bytes(request: RequestBuilder, limit: usize) -> Result<Vec<u8>, CoreErr
     }
     Ok(result)
 }
-async fn value(request: RequestBuilder) -> Result<Value, CoreError> {
-    let v: Value = serde_json::from_slice(&bytes(request, LIMIT).await?)
+async fn bytes(request: RequestBuilder, limit: usize) -> Result<Vec<u8>, CoreError> {
+    let response = request.send().await.map_err(network)?;
+    if !response.status().is_success() {
+        return Err(fail(match response.status().as_u16() {
+            401 | 403 => ErrorCode::AccessDenied,
+            404 => ErrorCode::NotFound,
+            _ => ErrorCode::Network,
+        }));
+    }
+    read_body(response, limit).await
+}
+async fn oauth_value(request: RequestBuilder) -> Result<Value, CoreError> {
+    let response = request.send().await.map_err(network)?;
+    let status = response.status();
+    if !status.is_success() {
+        return Err(fail(match status.as_u16() {
+            400 | 401 | 403 => ErrorCode::AccessDenied,
+            404 => ErrorCode::NotFound,
+            _ => ErrorCode::Network,
+        }));
+    }
+    let v: Value = serde_json::from_slice(&read_body(response, LIMIT).await?)
         .map_err(|_| fail(ErrorCode::Corrupt))?;
-    if ["error", "errors", "errorCode", "XErr"].iter().any(|key| {
-        v.get(key)
-            .is_some_and(|v| !v.is_null() && v != false && v != 0)
-    }) {
+    if ["error", "errors", "errorCode", "XErr"]
+        .iter()
+        .any(|key| v.get(key).is_some_and(is_truthy_error))
+    {
         return Err(fail(ErrorCode::AccessDenied));
     }
     Ok(v)
+}
+async fn value(request: RequestBuilder) -> Result<Value, CoreError> {
+    let v: Value = serde_json::from_slice(&bytes(request, LIMIT).await?)
+        .map_err(|_| fail(ErrorCode::Corrupt))?;
+    if ["error", "errors", "errorCode", "XErr"]
+        .iter()
+        .any(|key| v.get(key).is_some_and(is_truthy_error))
+    {
+        return Err(fail(ErrorCode::AccessDenied));
+    }
+    Ok(v)
+}
+fn epic_graphql_data<'a>(v: &'a Value, data_pointer: &str) -> Result<Option<&'a Value>, CoreError> {
+    if let Some(errors) = v.get("errors").and_then(Value::as_array) {
+        if !errors.is_empty() {
+            let mut has_not_found = false;
+            for err in errors {
+                let status = err
+                    .get("status")
+                    .and_then(Value::as_u64)
+                    .or_else(|| err.pointer("/extensions/status").and_then(Value::as_u64));
+                let lower = err.to_string().to_ascii_lowercase();
+                if matches!(status, Some(401 | 403))
+                    || [
+                        "unauthenticated",
+                        "unauthorized",
+                        "forbidden",
+                        "invalid_token",
+                        "access_denied",
+                        "\"status\":401",
+                        "\"status\":403",
+                    ]
+                    .iter()
+                    .any(|needle| lower.contains(needle))
+                {
+                    return Err(fail(ErrorCode::AccessDenied));
+                }
+                if matches!(status, Some(429 | 500 | 502 | 503 | 504))
+                    || [
+                        "rate_limit",
+                        "too_many_requests",
+                        "timeout",
+                        "internal_server_error",
+                    ]
+                    .iter()
+                    .any(|needle| lower.contains(needle))
+                {
+                    return Err(fail(ErrorCode::Network));
+                }
+                if status == Some(404)
+                    || [
+                        "not_found",
+                        "not found",
+                        "unable to find",
+                        "does not exist",
+                        "no_record",
+                        "\"status\":404",
+                        "404",
+                    ]
+                    .iter()
+                    .any(|needle| lower.contains(needle))
+                {
+                    has_not_found = true;
+                }
+            }
+            if let Some(node) = v.pointer(data_pointer).filter(|n| !n.is_null()) {
+                return Ok(Some(node));
+            }
+            if has_not_found {
+                return Ok(None);
+            }
+            return Err(fail(ErrorCode::Network));
+        }
+    }
+    if v.get("data").is_none() {
+        return Err(fail(ErrorCode::Corrupt));
+    }
+    Ok(v.pointer(data_pointer).filter(|n| !n.is_null()))
 }
 
 pub struct PlatformAccountClient(Client);
@@ -197,10 +303,24 @@ impl PlatformAccountClient {
             }
             AccountProvider::Xbox => {
                 let redirect = accounts::parse_xbox_redirect_fragment(input.as_bytes())?;
-                let access = redirect
-                    .access_token
-                    .ok_or_else(|| fail(ErrorCode::Unsupported))?;
-                self.xbox_tokens(&access).await
+                if let Some(access) = redirect.access_token {
+                    self.xbox_tokens(&access, redirect.refresh_token.as_deref())
+                        .await
+                } else if let Some(code) = redirect.code {
+                    self.xbox_oauth_token(
+                        &[
+                            ("grant_type", "authorization_code"),
+                            ("client_id", XBOX_CLIENT),
+                            ("code", &code),
+                            ("redirect_uri", XBOX_REDIRECT),
+                            ("scope", XBOX_SCOPE),
+                        ],
+                        None,
+                    )
+                    .await
+                } else {
+                    Err(fail(ErrorCode::Unsupported))
+                }
             }
             AccountProvider::Epic => {
                 let code = accounts::parse_epic_redirect_code(input.as_bytes())?;
@@ -215,7 +335,7 @@ impl PlatformAccountClient {
         }
     }
     async fn psn_token(&self, params: &[(&str, &str)]) -> Result<Value, CoreError> {
-        let v = value(form(
+        let v = oauth_value(form(
             self.0
                 .post(format!("{PSN_AUTH}/token"))
                 .header("Authorization", PSN_BASIC),
@@ -229,7 +349,7 @@ impl PlatformAccountClient {
     }
     async fn epic_token(&self, params: &[(&str, &str)]) -> Result<Value, CoreError> {
         // Launcher public-client credentials, matching Legendary's Launcher protocol.
-        let v = value(form(
+        let v = oauth_value(form(
             self.0
                 .post(EPIC_AUTH)
                 .basic_auth(EPIC_CLIENT, Some("daafbccc737745039dffe53d94fc76cf")),
@@ -241,14 +361,32 @@ impl PlatformAccountClient {
         )?;
         Ok(with_expiry(v))
     }
-    async fn xbox_tokens(&self, access: &str) -> Result<Value, CoreError> {
+    async fn xbox_oauth_token(
+        &self,
+        params: &[(&str, &str)],
+        fallback_refresh: Option<&str>,
+    ) -> Result<Value, CoreError> {
+        let v = oauth_value(form(self.0.post(XBOX_TOKEN), params)).await?;
+        let access = field(&v, "access_token")?;
+        let refresh = optional_field(&v, "refresh_token").or(fallback_refresh);
+        self.xbox_tokens(access, refresh).await
+    }
+    async fn xbox_tokens(
+        &self,
+        access: &str,
+        refresh: Option<&str>,
+    ) -> Result<Value, CoreError> {
         let xbl = bytes(body(self.0.post("https://user.auth.xboxlive.com/user/authenticate"), json!({"Properties":{"AuthMethod":"RPS","SiteName":"user.auth.xboxlive.com","RpsTicket":access},"RelyingParty":"http://auth.xboxlive.com","TokenType":"JWT"})), LIMIT).await?;
         let xbl = accounts::parse_xbox_auth_response(&xbl)?;
         let xsts = bytes(body(self.0.post("https://xsts.auth.xboxlive.com/xsts/authorize"), json!({"Properties":{"SandboxId":"RETAIL","UserTokens":[xbl.token]},"RelyingParty":"http://xboxlive.com","TokenType":"JWT"})), LIMIT).await?;
         let xsts = accounts::parse_xbox_auth_response(&xsts)?;
-        Ok(
-            json!({"token":xsts.token,"user_hash":xsts.user_hash,"account_id":xsts.xuid,"expires_at":xsts.expires_at}),
-        )
+        let mut session = json!({"token":xsts.token,"user_hash":xsts.user_hash,"account_id":xsts.xuid,"expires_at":xsts.expires_at});
+        if let Some(refresh) = refresh
+            .filter(|s| !s.is_empty() && s.len() <= 16384 && !s.chars().any(char::is_control))
+        {
+            session["refresh_token"] = json!(refresh);
+        }
+        Ok(session)
     }
     pub async fn renew(
         &self,
@@ -263,8 +401,10 @@ impl PlatformAccountClient {
         if !expired {
             return Ok(session.clone());
         }
-        let refresh = field(session, "refresh_token")?;
-        match provider {
+        let Some(refresh) = optional_field(session, "refresh_token") else {
+            return Err(fail(ErrorCode::AccessDenied));
+        };
+        let mut renewed = match provider {
             AccountProvider::Psn => {
                 self.psn_token(&[
                     ("grant_type", "refresh_token"),
@@ -272,7 +412,19 @@ impl PlatformAccountClient {
                     ("token_format", "jwt"),
                     ("scope", "psn:mobile.v2.core psn:clientapp"),
                 ])
-                .await
+                .await?
+            }
+            AccountProvider::Xbox => {
+                self.xbox_oauth_token(
+                    &[
+                        ("grant_type", "refresh_token"),
+                        ("client_id", XBOX_CLIENT),
+                        ("scope", XBOX_SCOPE),
+                        ("refresh_token", refresh),
+                    ],
+                    Some(refresh),
+                )
+                .await?
             }
             AccountProvider::Epic => {
                 self.epic_token(&[
@@ -280,10 +432,12 @@ impl PlatformAccountClient {
                     ("refresh_token", refresh),
                     ("token_type", "eg1"),
                 ])
-                .await
+                .await?
             }
-            _ => Err(fail(ErrorCode::AccessDenied)),
-        }
+            _ => return Err(fail(ErrorCode::AccessDenied)),
+        };
+        preserve_session_fields(&mut renewed, session);
+        Ok(renewed)
     }
     pub async fn library(
         &self,
@@ -576,9 +730,44 @@ impl PlatformAccountClient {
             AccountProvider::Epic => {
                 let namespace = safe_id(field(game, "service")?)?;
                 // Launcher account GraphQL, not product-scoped EOS client APIs.
-                let defs = self.epic_graphql(session, "query($sandboxId:String!,$locale:String!){Achievement{productAchievementsRecordBySandbox(sandboxId:$sandboxId,locale:$locale){achievements{achievement{name hidden unlockedDisplayName lockedDisplayName unlockedDescription lockedDescription unlockedIconLink lockedIconLink XP rarity{percent}}}}}}",json!({"sandboxId":namespace,"locale":"zh-CN"})).await?;
-                let user = self.epic_graphql(session,"query($epicAccountId:String!,$sandboxId:String!){PlayerAchievement{playerAchievementGameRecordsBySandbox(epicAccountId:$epicAccountId,sandboxId:$sandboxId){records{playerAchievements{playerAchievement{achievementName unlocked unlockDate}}}}}}",json!({"epicAccountId":account_id,"sandboxId":namespace})).await?;
-                cache = epic_trophy_response(cache, &defs, &user)?;
+                let defs = self
+                    .epic_graphql(
+                        session,
+                        "query($sandboxId:String!,$locale:String!){Achievement{productAchievementsRecordBySandbox(sandboxId:$sandboxId,locale:$locale){achievements{achievement{name hidden unlockedDisplayName lockedDisplayName unlockedDescription lockedDescription unlockedIconLink lockedIconLink XP rarity{percent}}}}}}",
+                        json!({"sandboxId":namespace,"locale":"zh-CN"}),
+                    )
+                    .await?;
+                let Some(record) =
+                    epic_graphql_data(&defs, "/data/Achievement/productAchievementsRecordBySandbox")?
+                else {
+                    return Err(fail(ErrorCode::NotFound));
+                };
+                if record
+                    .get("achievements")
+                    .and_then(Value::as_array)
+                    .is_none_or(Vec::is_empty)
+                {
+                    return Err(fail(ErrorCode::NotFound));
+                }
+                let user = self
+                    .epic_graphql(
+                        session,
+                        "query($epicAccountId:String!,$sandboxId:String!){PlayerAchievement{playerAchievementGameRecordsBySandbox(epicAccountId:$epicAccountId,sandboxId:$sandboxId){records{playerAchievements{playerAchievement{achievementName unlocked unlockDate}}}}}}",
+                        json!({"epicAccountId":account_id,"sandboxId":namespace}),
+                    )
+                    .await?;
+                let empty_user = json!({});
+                let user_ref = if epic_graphql_data(
+                    &user,
+                    "/data/PlayerAchievement/playerAchievementGameRecordsBySandbox",
+                )?
+                .is_some()
+                {
+                    &user
+                } else {
+                    &empty_user
+                };
+                cache = epic_trophy_response(cache, &defs, user_ref)?;
             }
             _ => return Err(fail(ErrorCode::InvalidArgument)),
         }
@@ -590,17 +779,21 @@ impl PlatformAccountClient {
         query: &str,
         variables: Value,
     ) -> Result<Value, CoreError> {
-        value(body(
-            self.0
-                .post("https://launcher.store.epicgames.com/graphql")
-                .bearer_auth(field(session, "access_token")?)
-                .header(
-                    "User-Agent",
-                    "EpicGamesLauncher/14.0.8-22004686+++Portal+Release-Live",
-                ),
-            json!({"query":query,"variables":variables}),
-        ))
-        .await
+        let raw = bytes(
+            body(
+                self.0
+                    .post("https://launcher.store.epicgames.com/graphql")
+                    .bearer_auth(field(session, "access_token")?)
+                    .header(
+                        "User-Agent",
+                        "EpicGamesLauncher/14.0.8-22004686+++Portal+Release-Live",
+                    ),
+                json!({"query":query,"variables":variables}),
+            ),
+            LIMIT,
+        )
+        .await?;
+        serde_json::from_slice(&raw).map_err(|_| fail(ErrorCode::Corrupt))
     }
     pub async fn image(
         &self,
@@ -628,6 +821,15 @@ impl PlatformAccountClient {
             &data,
         )?;
         cached_image(fs, root, url, avatar)?.ok_or_else(|| fail(ErrorCode::Io))
+    }
+}
+fn preserve_session_fields(renewed: &mut Value, previous: &Value) {
+    for key in ["refresh_token", "account_id", "displayName"] {
+        if optional_field(renewed, key).is_none() {
+            if let Some(prev) = optional_field(previous, key) {
+                renewed[key] = json!(prev);
+            }
+        }
     }
 }
 fn with_expiry(value: Value) -> Value {
@@ -667,26 +869,41 @@ fn epic_trophy_response(
         .pointer("/data/Achievement/productAchievementsRecordBySandbox/achievements")
         .and_then(Value::as_array)
         .ok_or_else(|| fail(ErrorCode::NotFound))?;
-    let records = user
+    let mut states = std::collections::BTreeMap::new();
+    if let Some(records) = user
         .pointer("/data/PlayerAchievement/playerAchievementGameRecordsBySandbox/records")
         .and_then(Value::as_array)
-        .ok_or_else(|| fail(ErrorCode::Corrupt))?;
-    let mut states = std::collections::BTreeMap::new();
-    for record in records {
-        for s in record["playerAchievements"]
-            .as_array()
-            .ok_or_else(|| fail(ErrorCode::Corrupt))?
-        {
-            let s = &s["playerAchievement"];
-            states.insert(field(s, "achievementName")?.to_owned(), s);
+    {
+        for record in records {
+            if let Some(achievements) = record.get("playerAchievements").and_then(Value::as_array) {
+                for s in achievements {
+                    let s = s.get("playerAchievement").unwrap_or(s);
+                    if let Some(name) = optional_field(s, "achievementName") {
+                        states.insert(name.to_owned(), s);
+                    }
+                }
+            }
         }
     }
     let mut rows = Vec::new();
     for d in defs {
-        let d = &d["achievement"];
+        let d = d.get("achievement").unwrap_or(d);
         let name = field(d, "name")?;
         let s = states.get(name);
-        rows.push(json!({"achievementId":name,"lockedDisplayName":d["lockedDisplayName"],"unlockedDisplayName":d["unlockedDisplayName"],"lockedDescription":d["lockedDescription"],"unlockedDescription":d["unlockedDescription"],"isHidden":d["hidden"],"xp":d["XP"],"rarity":d.pointer("/rarity/percent"),"lockedIconURL":d["lockedIconLink"],"unlockedIconURL":d["unlockedIconLink"],"unlocked":s.and_then(|v| v["unlocked"].as_bool()).unwrap_or(false),"unlockTime":s.and_then(|v| v.get("unlockDate"))}));
+        rows.push(json!({
+            "achievementId": name,
+            "lockedDisplayName": d["lockedDisplayName"],
+            "unlockedDisplayName": d["unlockedDisplayName"],
+            "lockedDescription": d["lockedDescription"],
+            "unlockedDescription": d["unlockedDescription"],
+            "isHidden": d["hidden"],
+            "xp": d["XP"],
+            "rarity": d.pointer("/rarity/percent"),
+            "lockedIconURL": d["lockedIconLink"],
+            "unlockedIconURL": d["unlockedIconLink"],
+            "unlocked": s.and_then(|v| v["unlocked"].as_bool()).unwrap_or(false),
+            "unlockTime": s.and_then(|v| v.get("unlockDate")),
+        }));
     }
     cache.items =
         accounts::parse_epic_achievements(json!({"achievements":rows}).to_string().as_bytes())?;
@@ -707,6 +924,7 @@ fn image_url(value: &str) -> Result<Url, CoreError> {
             "cdn1.epicgames.com",
             "cdn2.unrealengine.com",
             "cdn2.epicgames.com",
+            "shared-static-prod.epicgames.com",
         ]
         .contains(&host)
     });
@@ -822,6 +1040,155 @@ mod tests {
             assert!(image_url(url).is_err());
         }
         assert!(image_url("https://cdn1.epicgames.com/x").is_ok());
+        assert!(image_url("https://shared-static-prod.epicgames.com/epic-achievements/x").is_ok());
+    }
+    #[test]
+    fn expired_session_without_refresh_token_reports_access_denied_not_corrupt() {
+        let client = PlatformAccountClient::new().unwrap();
+        let expired_xbox = json!({
+            "token": "xsts-token",
+            "user_hash": "uhs",
+            "account_id": "2535408657416137",
+            "expires_at": "2020-01-01T00:00:00Z"
+        });
+        let err = futures_test_block_on(client.renew(AccountProvider::Xbox, &expired_xbox))
+            .unwrap_err();
+        assert_eq!(err.code, ErrorCode::AccessDenied);
+    }
+    #[test]
+    fn preserve_session_fields_keeps_refresh_and_identity_when_omitted() {
+        let prev = json!({
+            "access_token": "old",
+            "refresh_token": "keep-refresh",
+            "account_id": "acc-1",
+            "displayName": "Player"
+        });
+        let mut renewed = json!({ "access_token": "new" });
+        preserve_session_fields(&mut renewed, &prev);
+        assert_eq!(renewed["refresh_token"], "keep-refresh");
+        assert_eq!(renewed["account_id"], "acc-1");
+        assert_eq!(renewed["displayName"], "Player");
+    }
+    #[test]
+    fn epic_graphql_data_handles_unplayed_not_found_and_auth_errors() {
+        let auth_err = json!({
+            "errors": [{"message": "Unauthorized", "status": 401}],
+            "data": {"Achievement": {"productAchievementsRecordBySandbox": null}}
+        });
+        assert_eq!(
+            epic_graphql_data(&auth_err, "/data/Achievement/productAchievementsRecordBySandbox")
+                .unwrap_err()
+                .code,
+            ErrorCode::AccessDenied
+        );
+        let not_found = json!({
+            "errors": [{"message": "errors.com.epicgames.achievements.not_found"}],
+            "data": {"Achievement": {"productAchievementsRecordBySandbox": null}}
+        });
+        assert!(
+            epic_graphql_data(&not_found, "/data/Achievement/productAchievementsRecordBySandbox")
+                .unwrap()
+                .is_none()
+        );
+        let null_data = json!({
+            "data": {"PlayerAchievement": {"playerAchievementGameRecordsBySandbox": null}}
+        });
+        assert!(epic_graphql_data(
+            &null_data,
+            "/data/PlayerAchievement/playerAchievementGameRecordsBySandbox"
+        )
+        .unwrap()
+        .is_none());
+        let rate_limited = json!({
+            "errors": [{"message": "too_many_requests", "status": 429}],
+            "data": null
+        });
+        assert_eq!(
+            epic_graphql_data(
+                &rate_limited,
+                "/data/Achievement/productAchievementsRecordBySandbox"
+            )
+            .unwrap_err()
+            .code,
+            ErrorCode::Network
+        );
+    }
+    #[test]
+    fn epic_trophy_response_handles_unplayed_records_hidden_and_dotted_ids() {
+        let cache = PlatformTrophyCache {
+            schema: 1,
+            provider: AccountProvider::Epic,
+            account_id: "user".into(),
+            game_id: "epic:game".into(),
+            title: "Game".into(),
+            cover_url: None,
+            fetched_at: 0,
+            platinum_awarded: false,
+            platinum_awarded_at: None,
+            items: vec![],
+        };
+        let defs = json!({
+            "data": {
+                "Achievement": {
+                    "productAchievementsRecordBySandbox": {
+                        "achievements": [
+                            {
+                                "achievement": {
+                                    "name": "ACH.01",
+                                    "hidden": false,
+                                    "unlockedDisplayName": "First Step",
+                                    "lockedDisplayName": "",
+                                    "unlockedDescription": "Line 1\nLine 2",
+                                    "lockedDescription": "",
+                                    "unlockedIconLink": "https://shared-static-prod.epicgames.com/a.png",
+                                    "lockedIconLink": "",
+                                    "XP": 50,
+                                    "rarity": {"percent": 15.5}
+                                }
+                            },
+                            {
+                                "achievement": {
+                                    "name": "ACH:SECRET",
+                                    "hidden": true,
+                                    "unlockedDisplayName": "Secret Boss",
+                                    "lockedDisplayName": null,
+                                    "unlockedDescription": "Defeat secret boss",
+                                    "lockedDescription": null,
+                                    "unlockedIconLink": "https://shared-static-prod.epicgames.com/b.png",
+                                    "lockedIconLink": null,
+                                    "XP": 100,
+                                    "rarity": {"percent": 2.0}
+                                }
+                            }
+                        ]
+                    }
+                }
+            }
+        });
+        for user in [
+            json!({}),
+            json!({"data": {"PlayerAchievement": {"playerAchievementGameRecordsBySandbox": null}}}),
+            json!({"data": {"PlayerAchievement": {"playerAchievementGameRecordsBySandbox": {"records": null}}}}),
+            json!({"data": {"PlayerAchievement": {"playerAchievementGameRecordsBySandbox": {"records": [{"playerAchievements": null}]}}}}),
+        ] {
+            let result = epic_trophy_response(cache.clone(), &defs, &user).unwrap();
+            assert_eq!(result.items.len(), 2);
+            assert!(!result.platinum_awarded);
+            assert_eq!(result.items[0].api_name, "ACH.01");
+            assert_eq!(result.items[0].name, "First Step");
+            assert_eq!(result.items[0].description, "Line 1\nLine 2");
+            assert!(!result.items[0].unlocked);
+            assert_eq!(result.items[1].api_name, "ACH:SECRET");
+            assert_eq!(result.items[1].name, "隐藏成就");
+            assert!(result.items[1].hidden);
+        }
+    }
+    fn futures_test_block_on<F: std::future::Future>(future: F) -> F::Output {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(future)
     }
     #[test]
     fn epic_launcher_definitions_join_account_unlocks_without_eos_credentials() {

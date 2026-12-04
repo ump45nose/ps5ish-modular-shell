@@ -84,12 +84,20 @@ pub fn parse_xbox_profile(bytes: &[u8]) -> Result<XboxProfile, CoreError> {
             .map(|s| string(s, "value"))
             .transpose()
     };
+    let optional_setting = |key| {
+        settings
+            .iter()
+            .find(|s| s["id"] == key)
+            .map(|s| optional(s, "value"))
+            .transpose()
+            .map(Option::flatten)
+    };
     Ok(XboxProfile {
         account_id: id(p, "id")?,
         display_name: setting("Gamertag")?
             .or(setting("GameDisplayName")?)
             .ok_or_else(corrupt)?,
-        avatar_url: setting("GameDisplayPicRaw")?,
+        avatar_url: optional_setting("GameDisplayPicRaw")?,
     })
 }
 pub fn parse_xbox_title_history(bytes: &[u8]) -> Result<Vec<XboxOwnedGame>, CoreError> {
@@ -104,7 +112,7 @@ pub fn parse_xbox_title_history(bytes: &[u8]) -> Result<Vec<XboxOwnedGame>, Core
         .map(|t| {
             Ok(XboxOwnedGame {
                 title_id: id(t, "titleId")?,
-                name: string(t, "name")?,
+                name: text_field(t, "name")?,
                 cover_url: optional(t, "displayImage")?,
                 service_config_id: optional(t, "serviceConfigId")?,
             })
@@ -135,9 +143,9 @@ pub fn parse_xbox_achievements(bytes: &[u8]) -> Result<Vec<TrophyItem>, CoreErro
                     .and_then(|v| v.as_array())
                     .and_then(|r| r.iter().find(|r| r["type"] == "Icon"));
                 Ok(TrophyItem {
-                    api_name: id(a, "id")?,
-                    name: string(a, "name")?,
-                    description: optional(
+                    api_name: api_id(a, "id")?,
+                    name: text_field(a, "name")?,
+                    description: optional_text(
                         a,
                         if unlocked {
                             "description"
@@ -145,7 +153,7 @@ pub fn parse_xbox_achievements(bytes: &[u8]) -> Result<Vec<TrophyItem>, CoreErro
                             "lockedDescription"
                         },
                     )?
-                    .or(optional(a, "description")?)
+                    .or(optional_text(a, "description")?)
                     .unwrap_or_default(),
                     tier: tier(percent, score, 50, 20),
                     hidden: a.get("isSecret").and_then(|v| v.as_bool()).unwrap_or(false),
@@ -156,7 +164,10 @@ pub fn parse_xbox_achievements(bytes: &[u8]) -> Result<Vec<TrophyItem>, CoreErro
                         None
                     },
                     global_percent: percent,
-                    icon_url: icon.map(|i| string(i, "url")).transpose()?,
+                    icon_url: icon
+                        .map(|i| optional(i, "url"))
+                        .transpose()?
+                        .flatten(),
                 })
             })
             .collect::<Result<_, CoreError>>()?,

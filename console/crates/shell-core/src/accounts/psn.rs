@@ -70,7 +70,7 @@ pub fn parse_psn_trophy_titles(bytes: &[u8]) -> Result<Vec<PsnTrophyTitle>, Core
         .map(|t| {
             Ok(PsnTrophyTitle {
                 title_id: id(t, "npCommunicationId")?,
-                name: string(t, "trophyTitleName")?,
+                name: text_field(t, "trophyTitleName")?,
                 cover_url: optional(t, "trophyTitleIconUrl")?,
                 platform: optional(t, "trophyTitlePlatform")?,
             })
@@ -88,7 +88,7 @@ pub fn parse_psn_trophy_details(bytes: &[u8]) -> Result<PsnTrophyDetails, CoreEr
     };
     let mut ids = std::collections::BTreeSet::new();
     for t in array(&v, "trophies")? {
-        let api_name = id(t, "trophyId")?;
+        let api_name = api_id(t, "trophyId")?;
         if !ids.insert(api_name.clone()) {
             return Err(corrupt());
         }
@@ -113,8 +113,8 @@ pub fn parse_psn_trophy_details(bytes: &[u8]) -> Result<PsnTrophyDetails, CoreEr
         };
         out.items.push(TrophyItem {
             api_name,
-            name: optional(t, "trophyName")?.unwrap_or_else(|| "隐藏奖杯".into()),
-            description: optional(t, "trophyDetail")?.unwrap_or_default(),
+            name: optional_text(t, "trophyName")?.unwrap_or_else(|| "隐藏奖杯".into()),
+            description: optional_text(t, "trophyDetail")?.unwrap_or_default(),
             tier,
             hidden: t
                 .get("trophyHidden")

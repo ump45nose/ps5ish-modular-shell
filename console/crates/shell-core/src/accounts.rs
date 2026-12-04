@@ -22,13 +22,22 @@ pub(crate) mod platform_json {
         }
         std::str::from_utf8(bytes).map_err(|_| corrupt())
     }
+    pub(super) fn is_truthy_error(v: &Value) -> bool {
+        match v {
+            Value::Null => false,
+            Value::Bool(b) => *b,
+            Value::Number(n) => n.as_i64() != Some(0) && n.as_u64() != Some(0),
+            Value::String(s) => !s.trim().is_empty(),
+            Value::Array(a) => !a.is_empty(),
+            Value::Object(o) => !o.is_empty(),
+        }
+    }
     pub(super) fn json(bytes: &[u8]) -> Result<Value, CoreError> {
         let value: Value = serde_json::from_str(text(bytes)?).map_err(|_| corrupt())?;
-        if ["error", "errorCode", "XErr"].iter().any(|key| {
-            value
-                .get(key)
-                .is_some_and(|v| !v.is_null() && v != false && v != 0)
-        }) {
+        if ["error", "errorCode", "XErr"]
+            .iter()
+            .any(|key| value.get(key).is_some_and(is_truthy_error))
+        {
             return Err(CoreError::new(
                 ErrorCode::AccessDenied,
                 "Platform account request rejected",
@@ -36,6 +45,10 @@ pub(crate) mod platform_json {
             ));
         }
         Ok(value)
+    }
+    fn has_disallowed_control(s: &str) -> bool {
+        s.chars()
+            .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
     }
     pub(super) fn string(value: &Value, key: &str) -> Result<String, CoreError> {
         value
@@ -47,6 +60,14 @@ pub(crate) mod platform_json {
             .map(str::to_owned)
             .ok_or_else(corrupt)
     }
+    pub(super) fn text_field(value: &Value, key: &str) -> Result<String, CoreError> {
+        value
+            .get(key)
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty() && s.len() <= 16_384 && !has_disallowed_control(s))
+            .map(str::to_owned)
+            .ok_or_else(corrupt)
+    }
     pub(super) fn optional(value: &Value, key: &str) -> Result<Option<String>, CoreError> {
         if value
             .get(key)
@@ -55,6 +76,22 @@ pub(crate) mod platform_json {
             Ok(None)
         } else {
             string(value, key).map(Some)
+        }
+    }
+    pub(super) fn optional_text(value: &Value, key: &str) -> Result<Option<String>, CoreError> {
+        if value
+            .get(key)
+            .is_none_or(|v| v.is_null() || v.as_str().is_some_and(|s| s.trim().is_empty()))
+        {
+            Ok(None)
+        } else {
+            text_field(value, key).map(Some)
+        }
+    }
+    pub(super) fn api_id(value: &Value, key: &str) -> Result<String, CoreError> {
+        match value.get(key) {
+            Some(Value::Number(n)) => n.as_u64().map(|n| n.to_string()).ok_or_else(corrupt),
+            _ => string(value, key),
         }
     }
     pub(super) fn id(value: &Value, key: &str) -> Result<String, CoreError> {
@@ -94,7 +131,7 @@ pub(crate) mod platform_json {
     }
     pub(super) fn rarity(value: Option<&Value>) -> Result<Option<f64>, CoreError> {
         value
-            .filter(|v| !v.is_null())
+            .filter(|v| !v.is_null() && !v.as_str().is_some_and(|s| s.trim().is_empty()))
             .map(|v| {
                 number(v)
                     .filter(|n| (0.0..=100.0).contains(n))
@@ -113,11 +150,13 @@ pub(crate) mod platform_json {
         }
     }
     pub(super) fn timestamp(value: Option<&Value>) -> Result<Option<i64>, CoreError> {
-        let Some(v) = value.filter(|v| !v.is_null()) else {
+        let Some(v) =
+            value.filter(|v| !v.is_null() && !v.as_str().is_some_and(|s| s.trim().is_empty()))
+        else {
             return Ok(None);
         };
         let millis = if let Some(s) = v.as_str() {
-            chrono::DateTime::parse_from_rfc3339(s)
+            chrono::DateTime::parse_from_rfc3339(s.trim())
                 .map_err(|_| corrupt())?
                 .timestamp_millis()
         } else {

@@ -1183,6 +1183,8 @@ fn sync_platform(
                 shell_core::trophies::save_platform_cache(fs, &paths.data_root, &cache)?;
                 succeeded += 1;
             }
+            // Games without online achievements (NotFound) are normal, not sync failures.
+            Err(ref err) if err.code == ErrorCode::NotFound => succeeded += 1,
             Err(_) => failed += 1,
         }
         progress.update_account(app, |s| {

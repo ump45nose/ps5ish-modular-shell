@@ -106,8 +106,8 @@ pub fn parse_epic_library_items(bytes: &[u8]) -> Result<Vec<EpicOwnedGame>, Core
         let app_name = id(item, "appName")?;
         let namespace = id(item, "namespace")?;
         let game = EpicOwnedGame {
-            name: optional(item, "title")?
-                .or(optional(item, "name")?)
+            name: optional_text(item, "title")?
+                .or(optional_text(item, "name")?)
                 .unwrap_or_else(|| app_name.clone()),
             app_name: app_name.clone(),
             namespace: namespace.clone(),
@@ -125,52 +125,71 @@ pub fn parse_epic_achievements(bytes: &[u8]) -> Result<Vec<TrophyItem>, CoreErro
         array(&v, "achievements")?
             .iter()
             .map(|a| {
-                let unlocked_at = timestamp(a.get("unlockTime"))?;
-                let unlocked = a
-                    .get("unlocked")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(unlocked_at.is_some());
+                let explicit_unlocked = a.get("unlocked").and_then(|v| v.as_bool());
+                let unlocked_at = if explicit_unlocked == Some(false) {
+                    None
+                } else {
+                    timestamp(a.get("unlockTime"))?
+                };
+                let unlocked = explicit_unlocked.unwrap_or(unlocked_at.is_some());
                 let percent = rarity(a.get("rarity"))?;
                 let score = a
                     .get("xp")
                     .and_then(number)
                     .filter(|n| *n >= 0.0)
                     .unwrap_or(0.0) as u64;
+                let hidden = a.get("isHidden").and_then(|v| v.as_bool()).unwrap_or(false);
+                let name = if unlocked {
+                    optional_text(a, "unlockedDisplayName")?
+                        .or(optional_text(a, "lockedDisplayName")?)
+                        .or(optional_text(a, "name")?)
+                        .ok_or_else(corrupt)?
+                } else {
+                    optional_text(a, "lockedDisplayName")?
+                        .or(if !hidden {
+                            optional_text(a, "unlockedDisplayName")?
+                        } else {
+                            None
+                        })
+                        .or(optional_text(a, "name")?)
+                        .or_else(|| hidden.then(|| "隐藏成就".to_owned()))
+                        .or(optional_text(a, "unlockedDisplayName")?)
+                        .ok_or_else(corrupt)?
+                };
+                let description = if unlocked {
+                    optional_text(a, "unlockedDescription")?
+                        .or(optional_text(a, "lockedDescription")?)
+                        .or(optional_text(a, "description")?)
+                        .unwrap_or_default()
+                } else {
+                    optional_text(a, "lockedDescription")?
+                        .or(if !hidden {
+                            optional_text(a, "unlockedDescription")?
+                        } else {
+                            None
+                        })
+                        .or(optional_text(a, "description")?)
+                        .unwrap_or_default()
+                };
+                let icon_url = if unlocked {
+                    optional(a, "unlockedIconURL")?.or(optional(a, "lockedIconURL")?)
+                } else {
+                    optional(a, "lockedIconURL")?.or(if !hidden {
+                        optional(a, "unlockedIconURL")?
+                    } else {
+                        None
+                    })
+                };
                 Ok(TrophyItem {
-                    api_name: id(a, "achievementId")?,
-                    name: optional(
-                        a,
-                        if unlocked {
-                            "unlockedDisplayName"
-                        } else {
-                            "lockedDisplayName"
-                        },
-                    )?
-                    .or(optional(a, "name")?)
-                    .ok_or_else(corrupt)?,
-                    description: optional(
-                        a,
-                        if unlocked {
-                            "unlockedDescription"
-                        } else {
-                            "lockedDescription"
-                        },
-                    )?
-                    .or(optional(a, "description")?)
-                    .unwrap_or_default(),
+                    api_name: api_id(a, "achievementId")?,
+                    name,
+                    description,
                     tier: tier(percent, score, 100, 50),
-                    hidden: a.get("isHidden").and_then(|v| v.as_bool()).unwrap_or(false),
+                    hidden,
                     unlocked,
                     unlocked_at: unlocked.then_some(unlocked_at).flatten(),
                     global_percent: percent,
-                    icon_url: optional(
-                        a,
-                        if unlocked {
-                            "unlockedIconURL"
-                        } else {
-                            "lockedIconURL"
-                        },
-                    )?,
+                    icon_url,
                 })
             })
             .collect::<Result<_, CoreError>>()?,
