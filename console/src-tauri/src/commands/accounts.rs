@@ -1167,12 +1167,23 @@ fn sync_platform(
         if runtime.generation.load(Ordering::SeqCst) != generation {
             return Err(error(ErrorCode::StaleSession, "账号已变更"));
         }
-        let result = tauri::async_runtime::block_on(client.trophies(
+        let mut result = tauri::async_runtime::block_on(client.trophies(
             provider,
             &session,
             &library.account_id,
             game,
         ));
+        if matches!(result, Err(ref err) if err.retryable)
+            && runtime.generation.load(Ordering::SeqCst) == generation
+        {
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+            result = tauri::async_runtime::block_on(client.trophies(
+                provider,
+                &session,
+                &library.account_id,
+                game,
+            ));
+        }
         match result {
             Ok(cache) => {
                 let _guard = runtime

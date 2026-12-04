@@ -210,7 +210,7 @@ impl PlatformAccountClient {
             .https_only(true)
             .redirect(Policy::none())
             .connect_timeout(Duration::from_secs(8))
-            .timeout(Duration::from_secs(20))
+            .timeout(Duration::from_secs(45))
             .no_proxy();
         if let Some(proxy) = crate::steam_http::effective_proxy()?.0 {
             builder = builder.proxy(reqwest::Proxy::all(proxy).map_err(network)?);
@@ -707,7 +707,7 @@ impl PlatformAccountClient {
                 cache.platinum_awarded_at = details.platinum_awarded_at;
             }
             AccountProvider::Xbox => {
-                let rows = self.pages(provider,session,&format!("https://achievements.xboxlive.com/users/xuid({account_id})/achievements?titleId={id}&maxItems=1000"),"achievements").await?;
+                let rows = self.pages(provider,session,&format!("https://achievements.xboxlive.com/users/xuid({account_id})/achievements?titleId={id}&maxItems=100"),"achievements").await?;
                 cache.items = accounts::parse_xbox_achievements(
                     json!({"achievements":rows}).to_string().as_bytes(),
                 )?;
