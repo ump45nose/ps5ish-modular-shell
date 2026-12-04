@@ -100,20 +100,53 @@ pub fn parse_xbox_profile(bytes: &[u8]) -> Result<XboxProfile, CoreError> {
         avatar_url: optional_setting("GameDisplayPicRaw")?,
     })
 }
+fn normalize_xbox_cover(url: Option<String>) -> Option<String> {
+    url.map(|u| {
+        if let Some(rest) = u.strip_prefix("http://store-images.s-microsoft.com/") {
+            format!("https://store-images.s-microsoft.com/{rest}")
+        } else if let Some(rest) = u.strip_prefix("http://images-eds.xboxlive.com/") {
+            format!("https://images-eds-ssl.xboxlive.com/{rest}")
+        } else {
+            u
+        }
+    })
+}
 pub fn parse_xbox_title_history(bytes: &[u8]) -> Result<Vec<XboxOwnedGame>, CoreError> {
     let v = json(bytes)?;
     array(&v, "titles")?
         .iter()
         .filter(|t| {
-            t.get("titleType")
-                .and_then(|v| v.as_str())
-                .is_none_or(|s| s.eq_ignore_ascii_case("game"))
+            let kind = t
+                .get("titleType")
+                .or_else(|| t.get("type"))
+                .and_then(|v| v.as_str());
+            if !kind.is_none_or(|s| s.eq_ignore_ascii_case("game")) {
+                return false;
+            }
+            if let Some(ach) = t.get("achievement").and_then(|v| v.as_object()) {
+                let total_gs = ach
+                    .get("totalGamerscore")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0);
+                let total_ach = ach
+                    .get("totalAchievements")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0);
+                let current_ach = ach
+                    .get("currentAchievements")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0);
+                if total_gs == 0 && total_ach == 0 && current_ach == 0 {
+                    return false;
+                }
+            }
+            true
         })
         .map(|t| {
             Ok(XboxOwnedGame {
                 title_id: id(t, "titleId")?,
                 name: text_field(t, "name")?,
-                cover_url: optional(t, "displayImage")?,
+                cover_url: normalize_xbox_cover(optional(t, "displayImage")?),
                 service_config_id: optional(t, "serviceConfigId")?,
             })
         })
@@ -130,7 +163,10 @@ pub fn parse_xbox_achievements(bytes: &[u8]) -> Result<Vec<TrophyItem>, CoreErro
                     .and_then(|v| v.as_str())
                     .is_some_and(|s| s.eq_ignore_ascii_case("Achieved"))
                     && a.get("isRevoked").and_then(|v| v.as_bool()) != Some(true);
-                let percent = rarity(a.pointer("/rarity/currentCategoryPercentage"))?;
+                let percent = rarity(
+                    a.pointer("/rarity/currentPercentage")
+                        .or_else(|| a.pointer("/rarity/currentCategoryPercentage")),
+                )?;
                 let score = a
                     .get("rewards")
                     .and_then(|v| v.as_array())

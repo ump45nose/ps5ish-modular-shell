@@ -101,8 +101,14 @@ fn xbox_redirect_auth_profile_history_and_tiers() {
     assert!(!format!("{auth:?}").contains("secret"));
     let profile = parse_xbox_profile(br#"{"profileUsers":[{"id":"123","settings":[{"id":"Gamertag","value":"Player"},{"id":"GameDisplayPicRaw","value":"https://xbox.test/a.png"}]}]}"#).unwrap();
     assert_eq!(profile.display_name, "Player");
-    let games = parse_xbox_title_history(br#"{"titles":[{"titleId":42,"name":"Game","titleType":"Game","serviceConfigId":"scid"},{"titleId":3,"name":"App","titleType":"App"}]}"#).unwrap();
-    assert_eq!((games.len(), games[0].title_id.as_str()), (1, "42"));
+    let games = parse_xbox_title_history(br#"{"titles":[{"titleId":42,"name":"Game","titleType":"Game","serviceConfigId":"scid"},{"titleId":3,"name":"App","titleType":"App"},{"titleId":"99","name":"PC Game","type":"Game","displayImage":"http://store-images.s-microsoft.com/image/a.png","achievement":{"currentAchievements":5,"totalGamerscore":1000}},{"titleId":"100","name":"Empty App","type":"Game","achievement":{"currentAchievements":0,"totalAchievements":0,"totalGamerscore":0}}]}"#).unwrap();
+    assert_eq!(games.len(), 2);
+    assert_eq!(games[0].title_id.as_str(), "42");
+    assert_eq!(games[1].title_id.as_str(), "99");
+    assert_eq!(
+        games[1].cover_url.as_deref(),
+        Some("https://store-images.s-microsoft.com/image/a.png")
+    );
     let cases = [
         (Some(4.99), 0),
         (Some(5.0), 0),
@@ -112,7 +118,7 @@ fn xbox_redirect_auth_profile_history_and_tiers() {
         (None, 20),
         (None, 19),
     ];
-    let rows: Vec<_> = cases.iter().enumerate().map(|(id, (rarity, score))| json!({"id":id,"name":"Achievement","progressState":"Achieved","progression":{"timeUnlocked":"2026-11-01T00:00:00Z"},"rarity":{"currentCategoryPercentage":rarity},"rewards":[{"type":"Gamerscore","value":score.to_string()}],"mediaAssets":[{"type":"Icon","url":"https://xbox.test/i.png"}]})).collect();
+    let rows: Vec<_> = cases.iter().enumerate().map(|(id, (rarity, score))| json!({"id":id,"name":"Achievement","progressState":"Achieved","progression":{"timeUnlocked":"2026-11-01T00:00:00Z"},"rarity":{"currentPercentage":rarity},"rewards":[{"type":"Gamerscore","value":score.to_string()}],"mediaAssets":[{"type":"Icon","url":"https://xbox.test/i.png"}]})).collect();
     let items =
         parse_xbox_achievements(&serde_json::to_vec(&json!({"achievements":rows})).unwrap())
             .unwrap();
@@ -158,6 +164,16 @@ fn epic_redirect_token_library_filter_and_xp_rarity() {
             games[0].name.as_str()
         ),
         (1, "app", "Game")
+    );
+    assert_eq!(
+        parse_epic_library_items(
+            br#"[{"appName":"bonus","namespace":"ns","catalogItemId":"c1","title":"Cyberpunk 2077 Bonus Content"},{"appName":"main","namespace":"ns","catalogItemId":"c2","title":"Cyberpunk 2077"}]"#
+        )
+        .unwrap()
+        .iter()
+        .map(|g| (g.app_name.as_str(), g.name.as_str()))
+        .collect::<Vec<_>>(),
+        vec![("main", "Cyberpunk 2077")]
     );
     assert_eq!(
         parse_epic_library_items(

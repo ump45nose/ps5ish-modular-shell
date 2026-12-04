@@ -734,13 +734,14 @@ export function Settings({ nav, initialCat }: { nav: Nav; initialCat?: string })
 
         if (connected && acc) {
           const idLabel = acc.displayName?.trim() || acc.accountId || meta.name;
+          const summary = `${idLabel} · 已同步 ${acc.syncedGamesCount} ${meta.syncedUnit} · ${fmtSyncTime(acc.lastSyncedAt)}`;
           return [
             {
               k: `${provider}_sync`,
               group: pIdx === 0 ? "平台账号" : undefined,
               leading: <PlatformIcon source={provider} size={26} />,
               label: meta.name,
-              desc: `${idLabel} · 已同步 ${acc.syncedGamesCount} ${meta.syncedUnit} · ${fmtSyncTime(acc.lastSyncedAt)}`,
+              desc: acc.detail ? `${summary} · ⚠ ${acc.detail}` : summary,
               kind: "nav",
               state: isBusy ? "saving" : "idle",
               spec: { type: "action" },

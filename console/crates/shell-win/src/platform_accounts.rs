@@ -223,7 +223,16 @@ impl PlatformAccountClient {
         session: &Value,
         provider: AccountProvider,
     ) -> Result<RequestBuilder, CoreError> {
-        let request = self.0.get(url);
+        self.get_with_version(url, session, provider, "2")
+    }
+    fn get_with_version(
+        &self,
+        url: impl reqwest::IntoUrl,
+        session: &Value,
+        provider: AccountProvider,
+        xbox_contract_version: &str,
+    ) -> Result<RequestBuilder, CoreError> {
+        let request = self.0.get(url).header("Accept-Language", "zh-CN");
         Ok(if provider == AccountProvider::Xbox {
             request
                 .header(
@@ -234,7 +243,7 @@ impl PlatformAccountClient {
                         field(session, "token")?
                     ),
                 )
-                .header("x-xbl-contract-version", "2")
+                .header("x-xbl-contract-version", xbox_contract_version)
         } else {
             request.bearer_auth(field(session, "access_token")?)
         })
@@ -433,31 +442,81 @@ impl PlatformAccountClient {
     ) -> Result<AccountLibrary, CoreError> {
         match provider {
             AccountProvider::Psn => {
-                let profile = bytes(self.get("https://m.np.playstation.com/api/userProfile/v1/internal/users/me/profiles", session, provider)?, LIMIT).await?;
-                let p = accounts::parse_psn_profile(&profile)?;
+                let profile = bytes(
+                    self.get(
+                        "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=accountId,onlineId,avatarUrls",
+                        session,
+                        provider,
+                    )?,
+                    LIMIT,
+                )
+                .await?;
+                let mut p = accounts::parse_psn_profile(&profile)?;
                 safe_id(&p.account_id)?;
+                if let Ok(req) = self.get(
+                    format!(
+                        "https://m.np.playstation.com/api/userProfile/v1/internal/users/{}/profiles",
+                        p.account_id
+                    ),
+                    session,
+                    provider,
+                ) {
+                    if let Ok(detail) = bytes(req, LIMIT).await {
+                        if let Ok(Some(https_avatar)) = accounts::parse_psn_profile_picture(&detail)
+                        {
+                            p.avatar_url = Some(https_avatar);
+                        }
+                    }
+                }
                 let rows = self
                     .pages(
                         provider,
                         session,
-                        &format!(
-                            "https://m.np.playstation.com/api/trophy/v1/users/{}/trophyTitles",
-                            p.account_id
-                        ),
+                        "https://m.np.playstation.com/api/trophy/v1/users/me/trophyTitles?limit=800",
                         "trophyTitles",
                     )
                     .await?;
                 let titles = accounts::parse_psn_trophy_titles(
                     &json!({"trophyTitles":rows}).to_string().into_bytes(),
                 )?;
-                Ok(AccountLibrary { account_id:p.account_id, display_name:p.display_name, avatar_url:p.avatar_url,
-                    games:titles.into_iter().map(|t| json!({"source_id":t.title_id,"title":t.name,"cover_url":t.cover_url,"service":if t.platform.as_deref().is_some_and(|p| p.contains("PS5")) { "trophy2" } else { "trophy" }})).collect() })
+                Ok(AccountLibrary {
+                    account_id: p.account_id,
+                    display_name: p.display_name,
+                    avatar_url: p.avatar_url,
+                    games: titles
+                        .into_iter()
+                        .map(|t| {
+                            let service = match t.service.as_deref() {
+                                Some("trophy2") => "trophy2",
+                                Some("trophy") => "trophy",
+                                _ if t.platform.as_deref().is_some_and(|pl| pl.contains("PS5")) => {
+                                    "trophy2"
+                                }
+                                _ => "trophy",
+                            };
+                            json!({"source_id":t.title_id,"title":t.name,"cover_url":t.cover_url,"service":service})
+                        })
+                        .collect(),
+                })
             }
             AccountProvider::Xbox => {
                 let profile = bytes(self.get("https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag,GameDisplayPicRaw", session, provider)?, LIMIT).await?;
                 let p = accounts::parse_xbox_profile(&profile)?;
                 safe_id(&p.account_id)?;
-                let rows = self
+                let titlehub_res = match self.get(
+                    format!(
+                        "https://titlehub.xboxlive.com/users/xuid({})/titles/titlehistory/decoration/achievement,image",
+                        p.account_id
+                    ),
+                    session,
+                    provider,
+                ) {
+                    Ok(req) => bytes(req, LIMIT)
+                        .await
+                        .and_then(|raw| accounts::parse_xbox_title_history(&raw)),
+                    Err(e) => Err(e),
+                };
+                let history_res = self
                     .pages(
                         provider,
                         session,
@@ -467,12 +526,36 @@ impl PlatformAccountClient {
                         ),
                         "titles",
                     )
-                    .await?;
-                let games = accounts::parse_xbox_title_history(
-                    &json!({"titles":rows}).to_string().into_bytes(),
-                )?;
-                Ok(AccountLibrary { account_id:p.account_id, display_name:p.display_name, avatar_url:p.avatar_url,
-                    games:games.into_iter().map(|g| json!({"source_id":g.title_id,"title":g.name,"cover_url":g.cover_url})).collect() })
+                    .await
+                    .and_then(|rows| {
+                        accounts::parse_xbox_title_history(
+                            &json!({"titles":rows}).to_string().into_bytes(),
+                        )
+                    });
+                let games = match (titlehub_res, history_res) {
+                    (Ok(titlehub), Ok(history)) => {
+                        let mut merged = std::collections::BTreeMap::new();
+                        for g in history {
+                            merged.insert(g.title_id.clone(), g);
+                        }
+                        for g in titlehub {
+                            merged.insert(g.title_id.clone(), g);
+                        }
+                        merged.into_values().collect::<Vec<_>>()
+                    }
+                    (Ok(titlehub), Err(_)) => titlehub,
+                    (Err(_), Ok(history)) => history,
+                    (Err(err), Err(_)) => return Err(err),
+                };
+                Ok(AccountLibrary {
+                    account_id: p.account_id,
+                    display_name: p.display_name,
+                    avatar_url: p.avatar_url,
+                    games: games
+                        .into_iter()
+                        .map(|g| json!({"source_id":g.title_id,"title":g.name,"cover_url":g.cover_url}))
+                        .collect(),
+                })
             }
             AccountProvider::Epic => {
                 let account_id = safe_id(field(session, "account_id")?)?.to_owned();
@@ -593,13 +676,30 @@ impl PlatformAccountClient {
         endpoint: &str,
         key: &str,
     ) -> Result<Vec<Value>, CoreError> {
+        self.pages_with_version(provider, session, endpoint, key, "2")
+            .await
+    }
+    async fn pages_with_version(
+        &self,
+        provider: AccountProvider,
+        session: &Value,
+        endpoint: &str,
+        key: &str,
+        xbox_contract_version: &str,
+    ) -> Result<Vec<Value>, CoreError> {
         let base = Url::parse(endpoint).map_err(|_| fail(ErrorCode::InvalidArgument))?;
         let mut url = base.clone();
         let mut rows = Vec::new();
         let mut total_bytes = 0;
         let mut seen = BTreeSet::new();
         for _ in 0..1000 {
-            let response = value(self.get(url.clone(), session, provider)?).await?;
+            let response = value(self.get_with_version(
+                url.clone(),
+                session,
+                provider,
+                xbox_contract_version,
+            )?)
+            .await?;
             total_bytes += response.to_string().len();
             if total_bytes > LIMIT {
                 return Err(fail(ErrorCode::Corrupt));
@@ -707,10 +807,23 @@ impl PlatformAccountClient {
                 cache.platinum_awarded_at = details.platinum_awarded_at;
             }
             AccountProvider::Xbox => {
-                let rows = self.pages(provider,session,&format!("https://achievements.xboxlive.com/users/xuid({account_id})/achievements?titleId={id}&maxItems=100"),"achievements").await?;
+                let rows = self
+                    .pages_with_version(
+                        provider,
+                        session,
+                        &format!(
+                            "https://achievements.xboxlive.com/users/xuid({account_id})/achievements?titleId={id}&maxItems=100"
+                        ),
+                        "achievements",
+                        "4",
+                    )
+                    .await?;
                 cache.items = accounts::parse_xbox_achievements(
                     json!({"achievements":rows}).to_string().as_bytes(),
                 )?;
+                if cache.items.is_empty() {
+                    return Err(fail(ErrorCode::NotFound));
+                }
                 completion_platinum(&mut cache);
             }
             AccountProvider::Epic => {

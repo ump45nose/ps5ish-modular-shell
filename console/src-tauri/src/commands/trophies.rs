@@ -398,9 +398,28 @@ async fn get_game(
             shell_core::accounts::parse_steam_login_secure(cookie)
                 .is_some_and(|(id, _)| id == credentials.steam_id64)
         });
+    let expected_unlocked = game_id.strip_prefix("steam:").and_then(|app_id| {
+        let raw = platform
+            .ports
+            .storage
+            .read_limited(
+                &paths
+                    .data_root
+                    .join("accounts")
+                    .join(format!("steam_{}_games.json", credentials.steam_id64)),
+                8 * 1024 * 1024,
+            )
+            .ok()?;
+        let games: Vec<shell_core::accounts::SteamWebOwnedGame> =
+            serde_json::from_slice(&raw).ok()?;
+        games
+            .into_iter()
+            .find(|g| g.app_id == app_id)
+            .and_then(|g| g.trophy_unlocked)
+    });
     let (set, delta) = runtime
         .0
-        .get_game_with_session(
+        .get_game_with_session_expected(
             platform.ports.storage.as_ref(),
             platform.ports.steam_api.as_ref(),
             platform.ports.clock.as_ref(),
@@ -410,6 +429,7 @@ async fn get_game(
             &GameId(game_id.clone()),
             refresh,
             login_cookie.as_deref(),
+            expected_unlocked,
         )
         .await?;
     // Persist real unlocks immediately after the cache write, before any icon I/O.

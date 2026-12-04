@@ -71,6 +71,27 @@ pub fn parse_epic_token_response(bytes: &[u8]) -> Result<EpicTokenResponse, Core
         display_name: optional(&v, "displayName")?,
     })
 }
+fn epic_bonus_penalty(name: &str) -> u8 {
+    let lower = name.to_ascii_lowercase();
+    if [
+        "bonus content",
+        "soundtrack",
+        "artbook",
+        "digital extras",
+        "extras",
+        "demo",
+        "beta",
+        "test server",
+        "pts",
+    ]
+    .iter()
+    .any(|kw| lower.contains(kw))
+    {
+        1
+    } else {
+        0
+    }
+}
 pub fn parse_epic_library_items(bytes: &[u8]) -> Result<Vec<EpicOwnedGame>, CoreError> {
     let v = json(bytes)?;
     let rows = if let Some(a) = v.as_array() {
@@ -81,7 +102,8 @@ pub fn parse_epic_library_items(bytes: &[u8]) -> Result<Vec<EpicOwnedGame>, Core
     } else {
         array(&v, "records")?
     };
-    let mut out = std::collections::BTreeMap::new();
+    let mut out: std::collections::BTreeMap<String, EpicOwnedGame> =
+        std::collections::BTreeMap::new();
     for item in rows {
         let non_game = item
             .get("categories")
@@ -109,12 +131,23 @@ pub fn parse_epic_library_items(bytes: &[u8]) -> Result<Vec<EpicOwnedGame>, Core
             name: optional_text(item, "title")?
                 .or(optional_text(item, "name")?)
                 .unwrap_or_else(|| app_name.clone()),
-            app_name: app_name.clone(),
+            app_name,
             namespace: namespace.clone(),
             catalog_item_id: id(item, "catalogItemId")?,
             cover_url: optional(item, "coverUrl")?,
         };
-        out.entry((namespace, app_name)).or_insert(game);
+        match out.get(&namespace) {
+            Some(existing) => {
+                let new_rank = (epic_bonus_penalty(&game.name), game.name.len());
+                let old_rank = (epic_bonus_penalty(&existing.name), existing.name.len());
+                if new_rank < old_rank {
+                    out.insert(namespace, game);
+                }
+            }
+            None => {
+                out.insert(namespace, game);
+            }
+        }
     }
     Ok(out.into_values().collect())
 }

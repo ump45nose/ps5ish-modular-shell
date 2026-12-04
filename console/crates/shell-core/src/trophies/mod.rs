@@ -356,6 +356,35 @@ impl TrophyService {
         refresh: bool,
         login_cookie: Option<&str>,
     ) -> Result<(TrophySet, TrophyDelta), CoreError> {
+        self.get_game_with_session_expected(
+            fs,
+            api,
+            clock,
+            root,
+            steam_root,
+            credentials,
+            game_id,
+            refresh,
+            login_cookie,
+            None,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_game_with_session_expected(
+        &self,
+        fs: &dyn StorageFs,
+        api: &dyn SteamApi,
+        clock: &dyn Clock,
+        root: &Path,
+        steam_root: Option<&Path>,
+        credentials: &SteamCredentials,
+        game_id: &GameId,
+        refresh: bool,
+        login_cookie: Option<&str>,
+        expected_unlocked: Option<u64>,
+    ) -> Result<(TrophySet, TrophyDelta), CoreError> {
         let app = game_id
             .0
             .strip_prefix("steam:")
@@ -484,6 +513,21 @@ impl TrophyService {
                 ),
                 None => Err(error),
             });
+            let wants_unlocks = expected_unlocked.is_some_and(|n| n > 0);
+            let local_or_web = match local_or_web {
+                Ok(items)
+                    if wants_unlocks
+                        && login_cookie.is_some()
+                        && items.iter().all(|i| !i.unlocked) =>
+                {
+                    Err(CoreError::new(
+                        ErrorCode::NotFound,
+                        "Local Steam binary cache has no unlocks despite cloud unlocks",
+                        false,
+                    ))
+                }
+                other => other,
+            };
             let items = match local_or_web {
                 Ok(items) => items,
                 Err(error) if error.code != ErrorCode::NotFound && steam_root.is_some() => {
@@ -503,6 +547,13 @@ impl TrophyService {
                     None => return Err(error),
                 },
             };
+            if wants_unlocks && items.iter().all(|i| !i.unlocked) {
+                return Err(CoreError::new(
+                    ErrorCode::AccessDenied,
+                    "Steam community achievements returned unauthenticated zero-unlock list",
+                    false,
+                ));
+            }
             Ok::<_, CoreError>((items, missing_global))
         }
         .await;

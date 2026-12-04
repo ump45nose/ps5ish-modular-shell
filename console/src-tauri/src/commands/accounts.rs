@@ -708,22 +708,63 @@ fn sync(app: &tauri::AppHandle, generation: u64) -> Result<(), IpcError> {
                 .map(|f| f.source_id.clone())
                 .collect()
         });
-    // Sync detailed per-achievement lists only for locally installed Steam games.
-    // Uninstalled cloud games already carry exact unlocked/total/platinum progress
-    // from Steam SSR AchievementGroupsProgress and load full lists on demand when opened.
-    let trophy_targets: Vec<SteamWebOwnedGame> = games
+    // Sync detailed per-achievement lists for locally installed Steam games AND any
+    // uninstalled cloud game with unlocked achievements whose cache is missing or
+    // out of sync with Steam SSR counts (repairs poisoned 0-unlock caches and fills
+    // the Trophy Cabinet without refetching already-accurate caches).
+    let trophy_targets: Vec<(SteamWebOwnedGame, bool)> = games
         .into_iter()
-        .filter(|g| {
-            installed_apps.contains(&g.app_id)
-                && achievement_apps
-                    .as_ref()
-                    .is_none_or(|set| set.contains(&g.app_id))
+        .filter_map(|g| {
+            let installed = installed_apps.contains(&g.app_id);
+            let expected_unlocked = g.trophy_unlocked.unwrap_or(0);
+            if !installed && expected_unlocked == 0 {
+                return None;
+            }
+            if !achievement_apps
+                .as_ref()
+                .is_none_or(|set| set.contains(&g.app_id))
+            {
+                return None;
+            }
+            let cache_path = paths
+                .data_root
+                .join("trophies")
+                .join(&id)
+                .join(format!("{}.json", g.app_id));
+            let cached_counts = shell_core::storage_io::load_document::<shell_core::trophies::TrophyCache>(
+                fs,
+                &cache_path,
+                1,
+            )
+            .ok()
+            .and_then(|doc| match doc {
+                shell_core::storage_io::LoadedDocument::Loaded { value, .. }
+                    if value.steam_id64 == id && value.app_id == g.app_id =>
+                {
+                    Some((
+                        value.items.iter().filter(|i| i.unlocked).count() as u64,
+                        value.items.len() as u64,
+                    ))
+                }
+                _ => None,
+            });
+            let mismatched = match (cached_counts, g.trophy_unlocked) {
+                (Some((cached_unl, cached_tot)), Some(ssr_unl)) => {
+                    cached_tot == 0 || cached_unl != ssr_unl
+                }
+                (Some((_, cached_tot)), None) => cached_tot == 0,
+                (None, _) => true,
+            };
+            if !installed && !mismatched {
+                return None;
+            }
+            Some((g, mismatched))
         })
         .collect();
     let total = trophy_targets.len() as u32;
     sync_state.update_account(app, |s| {
         s.running = true;
-        s.phase = Some("正在同步已安装游戏成就".into());
+        s.phase = Some("正在同步 Steam 游戏成就".into());
         s.current = 0;
         s.total = total;
         s.succeeded = 0;
@@ -742,6 +783,7 @@ fn sync(app: &tauri::AppHandle, generation: u64) -> Result<(), IpcError> {
     let completed = AtomicU64::new(0);
     let succeeded = AtomicU64::new(0);
     let failures = AtomicU64::new(0);
+    let auth_denied = std::sync::atomic::AtomicBool::new(false);
     let steam_root = platform.ports.registry.steam_install_root()?;
     let credentials = shell_core::ports::SteamCredentials {
         steam_id64: id.clone(),
@@ -750,26 +792,31 @@ fn sync(app: &tauri::AppHandle, generation: u64) -> Result<(), IpcError> {
     std::thread::scope(|scope| {
         for _ in 0..trophy_targets.len().min(2) {
             scope.spawn(|| loop {
-                if runtime.generation.load(Ordering::SeqCst) != generation {
+                if runtime.generation.load(Ordering::SeqCst) != generation
+                    || auth_denied.load(Ordering::Relaxed)
+                {
                     break;
                 }
                 let index = next.fetch_add(1, Ordering::Relaxed);
-                let Some(game) = trophy_targets.get(index) else {
+                let Some((game, force_refresh)) = trophy_targets.get(index) else {
                     break;
                 };
                 let game_id = shell_core::ids::GameId(format!("steam:{}", game.app_id));
                 let trophies = app.state::<super::trophies::TrophyRuntime>();
-                let mut res = tauri::async_runtime::block_on(trophies.0.get_game_with_session(
-                    &session_fs,
-                    api,
-                    platform.ports.clock.as_ref(),
-                    &paths.data_root,
-                    steam_root.as_deref(),
-                    &credentials,
-                    &game_id,
-                    false,
-                    Some(cookie),
-                ));
+                let mut res = tauri::async_runtime::block_on(
+                    trophies.0.get_game_with_session_expected(
+                        &session_fs,
+                        api,
+                        platform.ports.clock.as_ref(),
+                        &paths.data_root,
+                        steam_root.as_deref(),
+                        &credentials,
+                        &game_id,
+                        *force_refresh,
+                        Some(cookie),
+                        game.trophy_unlocked,
+                    ),
+                );
                 for backoff_ms in [1500u64, 3000u64] {
                     match res {
                         Err(ref err)
@@ -777,25 +824,40 @@ fn sync(app: &tauri::AppHandle, generation: u64) -> Result<(), IpcError> {
                                 && runtime.generation.load(Ordering::SeqCst) == generation =>
                         {
                             std::thread::sleep(std::time::Duration::from_millis(backoff_ms));
-                            res = tauri::async_runtime::block_on(trophies.0.get_game_with_session(
-                                &session_fs,
-                                api,
-                                platform.ports.clock.as_ref(),
-                                &paths.data_root,
-                                steam_root.as_deref(),
-                                &credentials,
-                                &game_id,
-                                false,
-                                Some(cookie),
-                            ));
+                            res = tauri::async_runtime::block_on(
+                                trophies.0.get_game_with_session_expected(
+                                    &session_fs,
+                                    api,
+                                    platform.ports.clock.as_ref(),
+                                    &paths.data_root,
+                                    steam_root.as_deref(),
+                                    &credentials,
+                                    &game_id,
+                                    *force_refresh,
+                                    Some(cookie),
+                                    game.trophy_unlocked,
+                                ),
+                            );
                         }
                         _ => break,
                     }
                 }
                 // Games without Steam achievements (NotFound) are normal, not sync failures.
                 let ok = match res {
+                    Ok((ref set, _))
+                        if set.stale
+                            && game.trophy_unlocked.is_some_and(|n| n > 0)
+                            && set.cache.items.iter().all(|i| !i.unlocked) =>
+                    {
+                        auth_denied.store(true, Ordering::Relaxed);
+                        false
+                    }
                     Ok(_) => true,
                     Err(ref err) if err.code == ErrorCode::NotFound => true,
+                    Err(ref err) if err.code == ErrorCode::AccessDenied => {
+                        auth_denied.store(true, Ordering::Relaxed);
+                        false
+                    }
                     Err(_) => false,
                 };
                 if ok {
@@ -832,8 +894,11 @@ fn sync(app: &tauri::AppHandle, generation: u64) -> Result<(), IpcError> {
     save_account(app, AccountProvider::Steam, state)?;
     let fail_count = failures.load(Ordering::Relaxed);
     let ok_count = succeeded.load(Ordering::Relaxed);
-    let partial_err =
-        (fail_count != 0).then(|| format!("部分 Steam 游戏的成就未能同步（{fail_count}/{total}）"));
+    let partial_err = if auth_denied.load(Ordering::Relaxed) {
+        Some("Steam 成就权限不足或登录已过期，请重新扫码登录并在 Steam 隐私中公开游戏详情".into())
+    } else {
+        (fail_count != 0).then(|| format!("部分 Steam 游戏的成就未能同步（{fail_count}/{total}）"))
+    };
     *runtime
         .last_error
         .lock()
@@ -1610,22 +1675,83 @@ fn spawn_provider_sync(
 }
 
 pub(crate) fn start_automatic_sync(app: tauri::AppHandle) {
-    for provider in PROVIDERS {
-        if app
-            .state::<Arc<SecretVault>>()
-            .has(secret_key(provider))
-            .unwrap_or(false)
-        {
-            let generation = app
-                .state::<AccountRuntime>()
-                .provider(provider)
-                .generation
-                .load(Ordering::SeqCst);
-            if let Err(err) = spawn_provider_sync(app.clone(), provider, generation) {
-                eprintln!("Startup account sync failed: {:?}", err.code);
+    // Run connected providers sequentially on startup so each platform reports clear
+    // progress and per-provider diagnostics without clobbering SyncProgressState.
+    std::thread::spawn(move || {
+        for provider in PROVIDERS {
+            if !app
+                .state::<Arc<SecretVault>>()
+                .has(secret_key(provider))
+                .unwrap_or(false)
+            {
+                continue;
+            }
+            let runtime = app.state::<AccountRuntime>();
+            let prov_rt = runtime.provider(provider);
+            let generation = prov_rt.generation.load(Ordering::SeqCst);
+            {
+                let Ok(mut work) = prov_rt.sync_work.lock() else {
+                    continue;
+                };
+                if work.running || work.pending.is_some() {
+                    continue;
+                }
+                work.running = true;
+                work.active = Some(generation);
+            }
+            let result = if provider == AccountProvider::Steam {
+                sync(&app, generation)
+            } else {
+                sync_platform(&app, provider, generation)
+            };
+            if let Err(err) = result {
+                if prov_rt.generation.load(Ordering::SeqCst) == generation {
+                    let message = if provider != AccountProvider::Steam {
+                        platform_diagnostic(err.code).to_owned()
+                    } else if err.message.trim().is_empty() {
+                        "Steam 同步失败，请检查登录状态与网络".to_string()
+                    } else {
+                        err.message.clone()
+                    };
+                    if let Ok(mut last_error) = prov_rt.last_error.lock() {
+                        *last_error = Some(message.clone());
+                    }
+                    app.state::<super::SyncProgressState>()
+                        .update_account(&app, |s| {
+                            s.running = other_sync_running(&app, provider);
+                            s.phase = Some("同步失败".into());
+                            s.current_game = None;
+                            s.last_error = Some(message.clone());
+                        });
+                    let _ = app.emit(
+                        "accounts:sync_failed",
+                        serde_json::json!({"provider":provider,"message":message}),
+                    );
+                    let _ = event(&app.state::<AppCoordinator>());
+                }
+            }
+            let pending = if let Ok(mut work) = prov_rt.sync_work.lock() {
+                work.running = false;
+                work.active = None;
+                work.pending.take()
+            } else {
+                None
+            };
+            if let Some(next_gen) = pending {
+                let _ = spawn_provider_sync(app.clone(), provider, next_gen);
             }
         }
-    }
+        let any_running = PROVIDERS.iter().any(|p| {
+            app.state::<AccountRuntime>()
+                .provider(*p)
+                .sync_work
+                .lock()
+                .map(|w| w.running)
+                .unwrap_or(false)
+        });
+        app.state::<super::SyncProgressState>()
+            .update_account(&app, |s| s.running = any_running);
+    });
 }
 
 #[tauri::command]

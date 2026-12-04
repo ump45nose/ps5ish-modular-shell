@@ -29,6 +29,7 @@ pub struct PsnTrophyTitle {
     pub name: String,
     pub cover_url: Option<String>,
     pub platform: Option<String>,
+    pub service: Option<String>,
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct PsnTrophyDetails {
@@ -78,15 +79,45 @@ pub fn parse_psn_token_response(bytes: &[u8]) -> Result<PsnTokenResponse, CoreEr
 pub fn parse_psn_profile(bytes: &[u8]) -> Result<PsnProfile, CoreError> {
     let v = json(bytes)?;
     let p = v.get("profile").unwrap_or(&v);
+    let profile_picture = p
+        .pointer("/personalDetail/profilePictures")
+        .and_then(|v| v.as_array())
+        .and_then(|a| a.last())
+        .map(|a| optional(a, "url"))
+        .transpose()?
+        .flatten();
     let avatar = p
         .get("avatarUrls")
         .and_then(|v| v.as_array())
-        .and_then(|a| a.last());
+        .and_then(|a| a.last())
+        .map(|a| optional(a, "avatarUrl"))
+        .transpose()?
+        .flatten();
     Ok(PsnProfile {
         account_id: id(p, "accountId")?,
         display_name: string(p, "onlineId")?,
-        avatar_url: avatar.map(|a| string(a, "avatarUrl")).transpose()?,
+        avatar_url: profile_picture.or(avatar),
     })
+}
+pub fn parse_psn_profile_picture(bytes: &[u8]) -> Result<Option<String>, CoreError> {
+    let v = json(bytes)?;
+    let p = v.get("profile").unwrap_or(&v);
+    let picture = p
+        .pointer("/personalDetail/profilePictures")
+        .and_then(|v| v.as_array())
+        .and_then(|a| a.last())
+        .map(|a| optional(a, "url"))
+        .transpose()?
+        .flatten();
+    if picture.is_some() {
+        return Ok(picture);
+    }
+    p.get("avatars")
+        .and_then(|v| v.as_array())
+        .and_then(|a| a.last())
+        .map(|a| optional(a, "url"))
+        .transpose()
+        .map(Option::flatten)
 }
 pub fn parse_psn_trophy_titles(bytes: &[u8]) -> Result<Vec<PsnTrophyTitle>, CoreError> {
     let v = json(bytes)?;
@@ -98,6 +129,7 @@ pub fn parse_psn_trophy_titles(bytes: &[u8]) -> Result<Vec<PsnTrophyTitle>, Core
                 name: text_field(t, "trophyTitleName")?,
                 cover_url: optional(t, "trophyTitleIconUrl")?,
                 platform: optional(t, "trophyTitlePlatform")?,
+                service: optional(t, "npServiceName")?,
             })
         })
         .collect()
