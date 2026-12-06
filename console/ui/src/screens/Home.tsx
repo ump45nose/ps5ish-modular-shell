@@ -58,7 +58,7 @@ export interface HomeProps {
 }
 
 const ANCHOR = 96;
-const TOP = 124;
+const TOP = 150;
 const SMALL = 116;
 const BIG = 174; // 1.5x selected tile
 const GAP = 18;
@@ -409,8 +409,15 @@ export function Home({
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      bgm.setTrailerDucked(false);
     };
   }, [game?.id, game?.media.trailer, s.trailerAutoplay, s.trailerDelay, s.homeBg, isRunning, bootActive]);
+
+  useEffect(() => {
+    return () => {
+      bgm.setTrailerDucked(false);
+    };
+  }, []);
 
   useEffect(() => {
     if (!slideshow || wantVideo || bootActive) return;
@@ -506,6 +513,10 @@ export function Home({
     setTopPulse((p) => p + 1);
     if (item === "games") {
       setZone("rail");
+      return;
+    }
+    if (item === "media") {
+      nav.go("media");
       return;
     }
     if (item === "network") {
@@ -720,6 +731,15 @@ export function Home({
       if (zone === "top") {
         if (a === "left") topIdx > 0 ? (sfx.move("left"), setTopIdx(topIdx - 1)) : sfx.edge();
         if (a === "right") topIdx < TOP_ITEMS.length - 1 ? (sfx.move("right"), setTopIdx(topIdx + 1)) : sfx.edge();
+        if (a === "r1") {
+          sfx.move("right");
+          nav.go("media");
+          return;
+        }
+        if (a === "l1") {
+          sfx.edge();
+          return;
+        }
         if (a === "down" || a === "back") {
           sfx.move("down");
           setZone("rail");
@@ -730,8 +750,12 @@ export function Home({
       if (zone === "rail") {
         if (a === "left") move(idx - 1, "left");
         if (a === "right") move(idx + 1, "right");
-        if (a === "l1") move(0, "left");
-        if (a === "r1") move(count - 1, "right");
+        if (a === "l1") sfx.edge();
+        if (a === "r1") {
+          sfx.move("right");
+          nav.go("media");
+          return;
+        }
         if (a === "up") {
           sfx.move("up");
           setZone("top");
@@ -854,6 +878,7 @@ export function Home({
 
       <TopBar
         focus={zone === "top" ? TOP_ITEMS[topIdx] : null}
+        activeSection="games"
         visible={!hideUi && !inHub}
         recoveryPendingCount={recoveryPendingCount}
         onPick={pickTop}

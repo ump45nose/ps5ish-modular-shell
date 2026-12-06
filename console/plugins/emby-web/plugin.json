@@ -1,0 +1,14 @@
+{
+  "id": "emby-web",
+  "name": "Emby 网页",
+  "description": "使用浏览器打开家庭 Emby 网页端。",
+  "version": "1.0.0",
+  "capabilities": [
+    "media_web"
+  ],
+  "requiresApiKey": false,
+  "accentColor": "#3f8f3a",
+  "icon": "globe",
+  "category": "影视",
+  "order": 2
+}

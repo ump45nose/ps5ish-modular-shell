@@ -1,0 +1,14 @@
+{
+  "id": "embyview",
+  "name": "EmbyView",
+  "description": "客厅全屏 Emby 客户端，支持手柄直控、115 直连与外挂字幕。",
+  "version": "1.0.0",
+  "capabilities": [
+    "media_launcher"
+  ],
+  "requiresApiKey": false,
+  "accentColor": "#d97757",
+  "icon": "play",
+  "category": "影视",
+  "order": 1
+}

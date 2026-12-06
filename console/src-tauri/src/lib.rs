@@ -604,7 +604,11 @@ pub fn run() -> Result<(), String> {
                 if let Some(idle) = app.try_state::<commands::power::IdleSleep>() {
                     idle.activity();
                 }
-                window_orchestrator::handle_gamepad_action(app, action.clone());
+                if shell_win::plugins::PluginRuntime::media_state().phase
+                    != dto::MediaLaunchPhase::Running
+                {
+                    window_orchestrator::handle_gamepad_action(app, action.clone());
+                }
             }
             if let GamepadEvent::DevicesChanged(devices) = event {
                 let Ok(devices) = device_views(devices) else {
@@ -851,6 +855,12 @@ pub fn run() -> Result<(), String> {
             commands::plugins::plugins_set_enabled,
             commands::plugins::plugins_update_config,
             commands::plugins::plugins_run_media_sync,
+            commands::plugins::media_plugin_launch,
+            commands::plugins::media_plugin_wait_more,
+            commands::plugins::media_plugin_cancel,
+            commands::plugins::media_plugin_ack_exit,
+            commands::plugins::media_plugin_state,
+            commands::plugins::media_plugin_rediscover,
             commands::accounts::accounts_list,
             commands::accounts::accounts_begin_login,
             commands::accounts::accounts_submit_psn_npsso,

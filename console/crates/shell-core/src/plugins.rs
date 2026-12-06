@@ -11,6 +11,8 @@ pub enum PluginCapability {
     #[serde(rename = "trailer_4k")]
     Trailer4k,
     ThemeBgm,
+    MediaLauncher,
+    MediaWeb,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -21,11 +23,30 @@ pub struct PluginManifest {
     pub version: String,
     pub capabilities: Vec<PluginCapability>,
     pub requires_api_key: bool,
+    pub accent_color: Option<String>,
+    pub icon: Option<String>,
+    pub category: Option<String>,
+    pub order: Option<u32>,
+}
+impl PluginManifest {
+    pub fn initial_config(&self) -> PluginConfigEntry {
+        PluginConfigEntry {
+            enabled: self.capabilities.iter().any(|c| {
+                matches!(
+                    c,
+                    PluginCapability::MediaLauncher | PluginCapability::MediaWeb
+                )
+            }),
+            ..Default::default()
+        }
+    }
 }
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginConfigEntry {
     pub enabled: bool,
     pub binary_path: Option<String>,
+    pub service_url: Option<String>,
+    pub last_opened_at: Option<String>,
     pub last_error: Option<String>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,7 +82,36 @@ pub struct PluginView {
     pub has_api_key: bool,
     pub api_key_mask: Option<String>,
     pub binary_path: Option<String>,
+    pub resolved_binary_path: Option<String>,
+    pub service_url: Option<String>,
+    pub last_opened_at: Option<String>,
+    pub accent_color: Option<String>,
+    pub icon: Option<String>,
+    pub category: Option<String>,
+    pub order: Option<u32>,
     pub last_error: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaLaunchPhase {
+    #[default]
+    Idle,
+    Launching,
+    Running,
+    Unresponsive,
+    Exited,
+    NotFound,
+    Crashed,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaLaunchSnapshot {
+    pub phase: MediaLaunchPhase,
+    pub plugin_id: Option<String>,
+    pub spawned_by_us: bool,
+    pub exit_code: Option<u32>,
 }
 
 pub fn discover_manifests(fs: &dyn StorageFs, dirs: &[PathBuf]) -> Vec<PluginManifest> {
@@ -692,10 +742,27 @@ mod manifest_tests {
                 "theme-bgm",
                 PluginCapability::ThemeBgm,
             ),
+            (
+                include_str!("../../../plugins/embyview/plugin.json"),
+                "embyview",
+                PluginCapability::MediaLauncher,
+            ),
+            (
+                include_str!("../../../plugins/emby-web/plugin.json"),
+                "emby-web",
+                PluginCapability::MediaWeb,
+            ),
         ] {
             let manifest: PluginManifest = serde_json::from_str(json).unwrap();
             assert_eq!(manifest.id, id);
             assert_eq!(manifest.capabilities, vec![capability]);
+            assert_eq!(
+                manifest.initial_config().enabled,
+                matches!(
+                    capability,
+                    PluginCapability::MediaLauncher | PluginCapability::MediaWeb
+                )
+            );
         }
     }
     #[test]

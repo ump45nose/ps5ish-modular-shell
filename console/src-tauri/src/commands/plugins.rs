@@ -1,7 +1,7 @@
 use super::{library, main_only, CommandPaths};
 use crate::{
     coordinator::{AppCoordinator, GameProjection},
-    dto::{Commit, InvalidatedDomain, PluginView, Read},
+    dto::{Commit, InvalidatedDomain, MediaLaunchPhase, MediaLaunchSnapshot, PluginView, Read},
     error::IpcError,
     media_proto::MediaRegistry,
 };
@@ -10,9 +10,12 @@ use shell_win::{platform::WinPlatform, plugins::PluginRuntime};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
 };
-use tauri::{Manager, WebviewWindow};
+use tauri::{Emitter, Manager, WebviewWindow};
 
 #[derive(Default)]
 pub struct PluginWork {
@@ -106,6 +109,8 @@ struct ConfigArgs {
     api_key: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
     binary_path: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
+    service_url: Option<Option<String>>,
 }
 fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<String>>, D::Error> {
     <Option<String> as serde::Deserialize>::deserialize(d).map(Some)
@@ -131,7 +136,164 @@ pub async fn plugins_update_config(
             &args.id,
             args.api_key,
             args.binary_path,
+            args.service_url,
         )?;
+        Ok(Read {
+            rev: notify(&app.state::<AppCoordinator>())?.rev,
+            data,
+        })
+    })
+    .await
+    .map_err(|_| blocking_error())?
+}
+
+fn media_view(app: &tauri::AppHandle, id: &str) -> Result<PluginView, IpcError> {
+    if !matches!(id, "embyview" | "emby-web") {
+        return Err(super::invalid());
+    }
+    let platform = app.state::<Arc<WinPlatform>>();
+    let paths = app.state::<CommandPaths>();
+    PluginRuntime::list_views(
+        platform.ports.storage.as_ref(),
+        &directories(&paths.data_root),
+        &paths.data_root,
+    )?
+    .into_iter()
+    .find(|v| v.id == id)
+    .ok_or_else(super::invalid)
+}
+fn record_opened(app: &tauri::AppHandle, id: &str) -> Result<(), IpcError> {
+    let platform = app.state::<Arc<WinPlatform>>();
+    let paths = app.state::<CommandPaths>();
+    PluginRuntime::record_opened(
+        platform.ports.storage.as_ref(),
+        &directories(&paths.data_root),
+        &paths.data_root,
+        id,
+    )?;
+    notify(&app.state::<AppCoordinator>())?;
+    Ok(())
+}
+static MAIN_HIDDEN_FOR_MEDIA: AtomicBool = AtomicBool::new(false);
+
+fn sync_main_window_for_media(app: &tauri::AppHandle, phase: MediaLaunchPhase) {
+    let handle = app.clone();
+    if phase == MediaLaunchPhase::Running {
+        let _ = app.run_on_main_thread(move || {
+            if PluginRuntime::media_state().phase != MediaLaunchPhase::Running {
+                return;
+            }
+            if let Some(main) = handle.get_webview_window("main") {
+                if main.is_visible().unwrap_or(false) {
+                    MAIN_HIDDEN_FOR_MEDIA.store(true, Ordering::SeqCst);
+                    let _ = main.hide();
+                }
+            }
+            let _ = PluginRuntime::focus_active_media_window();
+        });
+    } else {
+        let _ = app.run_on_main_thread(move || {
+            if PluginRuntime::media_state().phase == MediaLaunchPhase::Running {
+                return;
+            }
+            if MAIN_HIDDEN_FOR_MEDIA.swap(false, Ordering::SeqCst) {
+                if let Some(main) = handle.get_webview_window("main") {
+                    let _ = main.show();
+                    let _ = main.unminimize();
+                    let _ = main.set_focus();
+                    if let Ok(hwnd) = main.hwnd() {
+                        PluginRuntime::foreground_window(hwnd.0 as usize, true);
+                    }
+                }
+            }
+        });
+    }
+}
+fn emit_media(app: &tauri::AppHandle, snapshot: MediaLaunchSnapshot) {
+    sync_main_window_for_media(app, snapshot.phase);
+    let _ = app.emit("media-launch-state", snapshot);
+}
+#[tauri::command]
+pub async fn media_plugin_launch(
+    window: WebviewWindow,
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<MediaLaunchSnapshot, IpcError> {
+    main_only(window.label())?;
+    let hwnd = window.hwnd().map_err(|_| blocking_error())?.0 as usize;
+    tauri::async_runtime::spawn_blocking(move || {
+        let view = media_view(&app, &id)?;
+        if !view.enabled {
+            return Err(super::invalid());
+        }
+        if id == "emby-web" {
+            if matches!(
+                PluginRuntime::media_state().phase,
+                MediaLaunchPhase::Launching
+                    | MediaLaunchPhase::Running
+                    | MediaLaunchPhase::Unresponsive
+            ) {
+                return Err(super::invalid());
+            }
+            PluginRuntime::open_web(view.service_url.as_deref().ok_or_else(super::invalid)?)?;
+            record_opened(&app, &id)?;
+            return Ok(MediaLaunchSnapshot::default());
+        }
+        let path = view
+            .resolved_binary_path
+            .as_deref()
+            .map(Path::new)
+            .and_then(|p| p.canonicalize().ok());
+        let event_app = app.clone();
+        let snapshot =
+            PluginRuntime::media_launch(path.as_deref(), hwnd, move |s| emit_media(&event_app, s))?;
+        if snapshot.phase != MediaLaunchPhase::NotFound {
+            record_opened(&app, &id)?;
+        }
+        Ok(snapshot)
+    })
+    .await
+    .map_err(|_| blocking_error())?
+}
+#[tauri::command]
+pub fn media_plugin_wait_more(
+    window: WebviewWindow,
+    app: tauri::AppHandle,
+) -> Result<MediaLaunchSnapshot, IpcError> {
+    main_only(window.label())?;
+    Ok(PluginRuntime::media_wait_more(|s| emit_media(&app, s))?)
+}
+#[tauri::command]
+pub fn media_plugin_cancel(
+    window: WebviewWindow,
+    app: tauri::AppHandle,
+) -> Result<MediaLaunchSnapshot, IpcError> {
+    main_only(window.label())?;
+    let hwnd = window.hwnd().map_err(|_| blocking_error())?.0 as usize;
+    Ok(PluginRuntime::media_cancel(hwnd, |s| emit_media(&app, s))?)
+}
+#[tauri::command]
+pub fn media_plugin_ack_exit(
+    window: WebviewWindow,
+    app: tauri::AppHandle,
+) -> Result<MediaLaunchSnapshot, IpcError> {
+    main_only(window.label())?;
+    Ok(PluginRuntime::media_ack_exit(|s| emit_media(&app, s))?)
+}
+#[tauri::command]
+pub fn media_plugin_state(window: WebviewWindow) -> Result<MediaLaunchSnapshot, IpcError> {
+    main_only(window.label())?;
+    Ok(PluginRuntime::media_state())
+}
+#[tauri::command]
+pub async fn media_plugin_rediscover(
+    window: WebviewWindow,
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<Read<PluginView>, IpcError> {
+    main_only(window.label())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let data = media_view(&app, &id)?;
         Ok(Read {
             rev: notify(&app.state::<AppCoordinator>())?.rev,
             data,
@@ -428,17 +590,18 @@ mod tests {
         for (value, expected) in [
             (serde_json::json!({"id":"a"}), None),
             (
-                serde_json::json!({"id":"a", "apiKey":null,"binaryPath":null}),
+                serde_json::json!({"id":"a", "apiKey":null,"binaryPath":null,"serviceUrl":null}),
                 Some(None),
             ),
             (
-                serde_json::json!({"id":"a", "apiKey":"x","binaryPath":"x"}),
+                serde_json::json!({"id":"a", "apiKey":"x","binaryPath":"x","serviceUrl":"x"}),
                 Some(Some("x".to_string())),
             ),
         ] {
             let args: ConfigArgs = serde_json::from_value(value).unwrap();
             assert_eq!(args.api_key, expected);
             assert_eq!(args.binary_path, expected);
+            assert_eq!(args.service_url, expected);
         }
     }
     #[test]

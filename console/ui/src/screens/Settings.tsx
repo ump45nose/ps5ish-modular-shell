@@ -86,7 +86,8 @@ interface CatDef {
 
 type KbTarget =
   | { kind: "pluginApiKey"; pluginId: string; pluginName: string }
-  | { kind: "pluginBinaryPath"; pluginId: string; pluginName: string }
+  | { kind: "pluginBinaryPath"; pluginId: string; pluginName: string; isMediaLauncher?: boolean }
+  | { kind: "pluginServiceUrl"; pluginId: string; pluginName: string }
   | { kind: "appProxyUrl" }
   | { kind: "psnNpsso" };
 
@@ -208,6 +209,7 @@ export function Settings({ nav, initialCat }: { nav: Nav; initialCat?: string })
   const [scanning, setScanning] = useState(false);
   const [syncingProvider, setSyncingProvider] = useState<AccountProvider | null>(null);
   const [syncingMedia, setSyncingMedia] = useState(false);
+  const [rediscoveringPluginId, setRediscoveringPluginId] = useState<string | null>(null);
   const [kbTarget, setKbTarget] = useState<KbTarget | null>(null);
   const [kbDraft, setKbDraft] = useState("");
   const [bootModeState, setBootModeState] = useState<RowRuntimeState>("idle");
@@ -1041,6 +1043,75 @@ export function Settings({ nav, initialCat }: { nav: Nav; initialCat?: string })
             },
           });
         }
+        if (p.capabilities.includes("media_launcher")) {
+          const isRediscovering = rediscoveringPluginId === p.id;
+          items.push(
+            {
+              k: `plugin_media_bin_${p.id}`,
+              label: `${p.name} · 程序位置`,
+              desc: p.binaryPath
+                ? `自定义路径：${p.binaryPath}`
+                : p.resolvedBinaryPath
+                  ? `已自动发现：${p.resolvedBinaryPath}`
+                  : "未检测到程序，可手动指定 EmbyView.exe 路径或重新查找",
+              kind: "nav",
+              spec: { type: "action" },
+              valueText: p.binaryPath ? "自定义" : p.resolvedBinaryPath ? "自动发现" : "指定位置",
+              onActivate: () => {
+                setKbDraft(p.binaryPath ?? p.resolvedBinaryPath ?? "");
+                setKbTarget({
+                  kind: "pluginBinaryPath",
+                  pluginId: p.id,
+                  pluginName: p.name,
+                  isMediaLauncher: true,
+                });
+              },
+            },
+            {
+              k: `plugin_media_rediscover_${p.id}`,
+              label: `重新查找 ${p.name}`,
+              desc: "依次检测自定义路径、本机默认安装目录与 Windows 注册表",
+              kind: "nav",
+              state: isRediscovering ? "saving" : "idle",
+              spec: { type: "action" },
+              valueText: isRediscovering ? "查找中…" : "重新查找",
+              onActivate: () => {
+                if (isRediscovering) return;
+                setRediscoveringPluginId(p.id);
+                void api
+                  .mediaPluginRediscover(p.id)
+                  .then((res) => {
+                    setPlugins((prev) => prev.map((x) => (x.id === p.id ? res.data : x)));
+                    toast.push({
+                      kind: "info",
+                      title: res.data.available ? `已找到 ${p.name}` : `未找到 ${p.name}`,
+                      body: res.data.resolvedBinaryPath ?? res.data.availabilityReason ?? undefined,
+                    });
+                  })
+                  .catch(() => {})
+                  .finally(() =>
+                    setRediscoveringPluginId((prev) => (prev === p.id ? null : prev)),
+                  );
+              },
+            },
+          );
+        }
+        if (p.capabilities.includes("media_web")) {
+          items.push({
+            k: `plugin_media_url_${p.id}`,
+            label: `${p.name} · 网页地址`,
+            desc: p.serviceUrl
+              ? "需以 http:// 或 https:// 开头，留空清除"
+              : "配置家庭 Emby 网页端地址（如 http://192.168.1.10:8096）",
+            kind: "nav",
+            spec: { type: "action" },
+            valueText: p.serviceUrl || "未配置",
+            onActivate: () => {
+              setKbDraft(p.serviceUrl ?? "");
+              setKbTarget({ kind: "pluginServiceUrl", pluginId: p.id, pluginName: p.name });
+            },
+          });
+        }
         return items;
       }),
     ];
@@ -1518,6 +1589,7 @@ export function Settings({ nav, initialCat }: { nav: Nav; initialCat?: string })
     scanning,
     syncingProvider,
     syncingMedia,
+    rediscoveringPluginId,
     syncStatus,
     snapshot.games,
     snapshot.online,
@@ -1635,7 +1707,28 @@ export function Settings({ nav, initialCat }: { nav: Nav; initialCat?: string })
       try {
         const res = await api.pluginsUpdateConfig(target.pluginId, { binaryPath: trimmed || null });
         setPlugins((prev) => prev.map((x) => (x.id === target.pluginId ? res.data : x)));
-        toast.push({ kind: "info", title: trimmed ? "自定义路径已更新" : "已恢复内置 yt-dlp" });
+        toast.push({
+          kind: "info",
+          title: target.isMediaLauncher
+            ? trimmed
+              ? `${target.pluginName} 程序位置已更新`
+              : `已恢复自动查找 ${target.pluginName}`
+            : trimmed
+              ? "自定义路径已更新"
+              : "已恢复内置 yt-dlp",
+        });
+      } catch {
+        // bridge toast
+      }
+    } else if (target.kind === "pluginServiceUrl") {
+      try {
+        const res = await api.pluginsUpdateConfig(target.pluginId, { serviceUrl: trimmed || null });
+        setPlugins((prev) => prev.map((x) => (x.id === target.pluginId ? res.data : x)));
+        toast.push({
+          kind: "info",
+          title: trimmed ? `${target.pluginName} 网页地址已保存` : `已清除 ${target.pluginName} 网页地址`,
+          body: trimmed || undefined,
+        });
       } catch {
         // bridge toast
       }
@@ -1898,7 +1991,11 @@ export function Settings({ nav, initialCat }: { nav: Nav; initialCat?: string })
                   ? "设置软件代理端口 / 地址（留空清除）"
                   : kbTarget.kind === "psnNpsso"
                     ? "粘贴 PlayStation NPSSO 令牌（或 ssocookie 页面整段 JSON）"
-                    : `配置 ${kbTarget.pluginName} 的 yt-dlp 路径`
+                    : kbTarget.kind === "pluginServiceUrl"
+                      ? `配置 ${kbTarget.pluginName} 网页地址（留空清除）`
+                      : kbTarget.isMediaLauncher
+                        ? `配置 ${kbTarget.pluginName} 程序位置（留空自动查找）`
+                        : `配置 ${kbTarget.pluginName} 的 yt-dlp 路径`
             }
             value={kbDraft}
             onChange={setKbDraft}
@@ -1912,7 +2009,11 @@ export function Settings({ nav, initialCat }: { nav: Nav; initialCat?: string })
                   ? APP_PROXY_PLACEHOLDER
                   : kbTarget.kind === "psnNpsso"
                     ? "支持粘贴 {\"npsso\":\"...\"} 或 64 位 npsso 令牌"
-                    : "例如 C:\\Tools\\yt-dlp.exe"
+                    : kbTarget.kind === "pluginServiceUrl"
+                      ? "例如 http://192.168.1.10:8096"
+                      : kbTarget.isMediaLauncher
+                        ? "例如 C:\\Users\\Sofa\\AppData\\Local\\Programs\\EmbyView\\EmbyView.exe"
+                        : "例如 C:\\Tools\\yt-dlp.exe"
             }
             suggestions={kbTarget.kind === "appProxyUrl" ? APP_PROXY_SUGGESTIONS : undefined}
           />

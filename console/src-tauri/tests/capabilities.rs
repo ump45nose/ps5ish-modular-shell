@@ -37,6 +37,12 @@ fn capabilities_match_the_stage_contract() {
         "plugins-set-enabled",
         "plugins-update-config",
         "plugins-run-media-sync",
+        "media-plugin-launch",
+        "media-plugin-wait-more",
+        "media-plugin-cancel",
+        "media-plugin-ack-exit",
+        "media-plugin-state",
+        "media-plugin-rediscover",
         "captures-import-wallpaper",
         "captures-adopt-game-wallpaper",
         "sync-get-status",
@@ -48,6 +54,8 @@ fn capabilities_match_the_stage_contract() {
     ] {
         let permission = format!("allow-{name}");
         assert!(!overlay.contains(&permission));
+        let command = name.replace('-', "_");
+        assert!(include_str!("../build.rs").contains(&format!("\"{command}\"")));
         expected_main.insert(permission);
     }
     assert_eq!(main, expected_main);

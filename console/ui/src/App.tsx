@@ -11,6 +11,7 @@ import { PerfOverlay } from "./components/PerfOverlay";
 import { Boot } from "./screens/Boot";
 import { Setup } from "./screens/Setup";
 import { Home } from "./screens/Home";
+import { Media } from "./screens/Media";
 import { Library } from "./screens/Library";
 import { AddLocal } from "./screens/AddLocal";
 import { Trophies } from "./screens/Trophies";
@@ -23,6 +24,7 @@ import { GameConfig } from "./screens/GameConfig";
 import { Captures } from "./screens/Captures";
 import {
   api,
+  getPreviewParams,
   getSnapshot,
   onInputReset,
   onNavigationRequested,
@@ -32,6 +34,7 @@ import {
   useAppSnapshot,
   useBridgeInitState,
   useBridgeReady,
+  useMediaLaunchState,
   useWindowKind,
   type GameView as GameDto,
   type NavigationTarget,
@@ -48,6 +51,7 @@ import { celebrate, toast, useCelebration } from "./lib/toast";
 export type Screen =
   | "setup"
   | "home"
+  | "media"
   | "library"
   | "addlocal"
   | "trophies"
@@ -128,14 +132,17 @@ function MainWindowShell() {
   const snapshot = useAppSnapshot();
   const ready = useBridgeReady();
   const initState = useBridgeInitState();
+  const mediaLaunch = useMediaLaunchState();
+  const previewParams = useMemo(() => getPreviewParams(), []);
   const { s } = useSettings();
 
   // Boot stays mounted as a seamless top overlay until ready + intro completes/skips.
-  const [bootVisible, setBootVisible] = useState(true);
+  const [bootVisible, setBootVisible] = useState(() => !previewParams.skipBoot);
   const [route, setRoute] = useState<HistoryEntry>({ screen: "home", opts: {} });
   const initialRouteSyncedRef = useRef(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [sel, setSel] = useState(0);
+  const [mediaSel, setMediaSel] = useState(0);
   const [homeGameId, setHomeGameId] = useState<string | null>(null);
   const [powerOpen, setPowerOpen] = useState(false);
   const [powerMode, setPowerMode] = useState<PowerKind | null>(null);
@@ -157,8 +164,14 @@ function MainWindowShell() {
     initialRouteSyncedRef.current = true;
     setSel(0);
     setHistory([]);
-    setRoute({ screen: snapshot.settings.setupComplete ? "home" : "setup", opts: {} });
-  }, [ready, snapshot.settings.setupComplete]);
+    if (previewParams.screen === "media") {
+      setRoute({ screen: "media", opts: {} });
+    } else if (previewParams.screen === "settings") {
+      setRoute({ screen: "settings", opts: { cat: "plugins" } });
+    } else {
+      setRoute({ screen: snapshot.settings.setupComplete ? "home" : "setup", opts: {} });
+    }
+  }, [ready, snapshot.settings.setupComplete, previewParams.screen]);
 
   const screen = route.screen;
   const opts = route.opts;
@@ -250,14 +263,19 @@ function MainWindowShell() {
     bgm.setConfig({ enabled: s.sound, volume: s.volume, night });
   }, [s.sound, s.volume, night]);
 
-  // Keep game BGM playing across Home, Trophies, Archive, and GameConfig — NEVER while Boot is active!
+  const mediaAudioSuspended =
+    mediaLaunch.phase === "launching" ||
+    mediaLaunch.phase === "running" ||
+    mediaLaunch.phase === "unresponsive";
+
+  // Keep game BGM playing across Home, Media, Trophies, Archive, and GameConfig — NEVER while Boot is active!
   const bgmGame = useMemo(() => {
     if (!ready || bootVisible || sessionActive) return null;
     if (screen === "home") {
       const id = homeGameId ?? opts.gameId ?? null;
       return id ? gamesById.get(id) ?? null : null;
     }
-    if (screen === "trophies" || screen === "archive" || screen === "game_config") {
+    if (screen === "media" || screen === "trophies" || screen === "archive" || screen === "game_config") {
       const id = opts.gameId ?? homeGameId ?? snapshot.games[0]?.id ?? null;
       return id ? gamesById.get(id) ?? null : null;
     }
@@ -265,6 +283,13 @@ function MainWindowShell() {
   }, [ready, bootVisible, sessionActive, screen, homeGameId, opts.gameId, gamesById, snapshot.games]);
 
   useEffect(() => {
+    if (screen !== "home") {
+      bgm.setTrailerDucked(false);
+    }
+    if (mediaAudioSuspended) {
+      bgm.suspend();
+      return;
+    }
     if (!bgmGame) {
       bgm.stop();
       return;
@@ -278,7 +303,16 @@ function MainWindowShell() {
       bgm.setGame(bgmGame);
     }, 220);
     return () => window.clearTimeout(timer);
-  }, [bgmGame, screen]);
+  }, [bgmGame, screen, mediaAudioSuspended, mediaLaunch.phase]);
+
+  const resumeMediaBgm = useCallback(() => {
+    if (screen !== "home") {
+      bgm.setTrailerDucked(false);
+    }
+    if (!mediaAudioSuspended && bgmGame) {
+      bgm.setGame(bgmGame);
+    }
+  }, [screen, mediaAudioSuspended, bgmGame]);
 
   const prevSessionRef = useRef<{ sessionId: string | null; lifecycle: SessionLifecycle }>({
     sessionId: session.sessionId,
@@ -521,6 +555,19 @@ function MainWindowShell() {
                     onBackToLibrary={cameFromLibrary ? back : undefined}
                     onActiveGameChange={setHomeGameId}
                     bootActive={bootVisible}
+                    onPower={() => {
+                      sfx.open();
+                      setPowerOpen(true);
+                    }}
+                  />
+                )}
+                {screen === "media" && (
+                  <Media
+                    nav={nav}
+                    sel={mediaSel}
+                    setSel={setMediaSel}
+                    bootActive={bootVisible}
+                    onResumeBgm={resumeMediaBgm}
                     onPower={() => {
                       sfx.open();
                       setPowerOpen(true);

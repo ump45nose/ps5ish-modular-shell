@@ -247,6 +247,7 @@ export interface SystemCapabilities {
 
 export type NavigationScreen =
   | "home"
+  | "media"
   | "library"
   | "trophies"
   | "cabinet"
@@ -358,7 +359,12 @@ export interface SyncStatusView {
   media: SyncTaskStatus;
 }
 
-export type PluginCapability = "artwork_4k" | "trailer_4k" | "theme_bgm";
+export type PluginCapability =
+  | "artwork_4k"
+  | "trailer_4k"
+  | "theme_bgm"
+  | "media_launcher"
+  | "media_web";
 
 export interface PluginView {
   id: string;
@@ -373,7 +379,37 @@ export interface PluginView {
   hasApiKey: boolean;
   apiKeyMask: string | null;
   binaryPath: string | null;
+  resolvedBinaryPath: string | null;
+  serviceUrl: string | null;
+  lastOpenedAt: string | null;
+  accentColor: string | null;
+  icon: string | null;
+  category: string | null;
+  order: number | null;
   lastError: string | null;
+}
+
+export type MediaLaunchPhase =
+  | "idle"
+  | "launching"
+  | "running"
+  | "unresponsive"
+  | "exited"
+  | "not_found"
+  | "crashed";
+
+export interface MediaLaunchSnapshot {
+  phase: MediaLaunchPhase;
+  pluginId: string | null;
+  spawnedByUs: boolean;
+  exitCode: number | null;
+}
+
+export interface PreviewParams {
+  screen: string | null;
+  mediaState: "s1" | "s2" | "s3-not-found" | "s3-timeout" | "s3-unresponsive" | "s3-crashed" | null;
+  mediaCard: string | null;
+  skipBoot: boolean;
 }
 
 export type AccountProvider = "steam" | "psn" | "xbox" | "epic";
@@ -855,6 +891,80 @@ export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+export function getPreviewParams(): PreviewParams {
+  if (isTauriRuntime() || typeof window === "undefined") {
+    return { screen: null, mediaState: null, mediaCard: null, skipBoot: false };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const screen = params.get("screen");
+  const rawState = params.get("mediaState");
+  const mediaState =
+    rawState === "s1" ||
+    rawState === "s2" ||
+    rawState === "s3-not-found" ||
+    rawState === "s3-timeout" ||
+    rawState === "s3-unresponsive" ||
+    rawState === "s3-crashed"
+      ? rawState
+      : null;
+  const mediaCard = params.get("mediaCard");
+  const skipBoot = Boolean(screen) || params.get("skipBoot") === "1" || params.get("boot") === "skip";
+  return { screen, mediaState, mediaCard, skipBoot };
+}
+
+function makePreviewTodayIso(hour: number, minute: number): string {
+  const d = new Date();
+  d.setHours(hour, minute, 0, 0);
+  return d.toISOString();
+}
+
+let previewPlugins: PluginView[] = [
+  {
+    id: "embyview",
+    name: "EmbyView",
+    description: "客厅全屏 Emby 客户端，支持手柄直控、115 直连与外挂字幕。",
+    version: "1.0.0",
+    capabilities: ["media_launcher"],
+    enabled: true,
+    available: true,
+    availabilityReason: null,
+    requiresApiKey: false,
+    hasApiKey: false,
+    apiKeyMask: null,
+    binaryPath: null,
+    resolvedBinaryPath: "C:\\Users\\Sofa\\AppData\\Local\\Programs\\EmbyView\\EmbyView.exe",
+    serviceUrl: null,
+    lastOpenedAt: makePreviewTodayIso(20, 31),
+    accentColor: "#d97757",
+    icon: "play",
+    category: "影视",
+    order: 1,
+    lastError: null,
+  },
+  {
+    id: "emby-web",
+    name: "Emby 网页",
+    description: "使用浏览器打开家庭 Emby 网页端。",
+    version: "1.0.0",
+    capabilities: ["media_web"],
+    enabled: true,
+    available: true,
+    availabilityReason: null,
+    requiresApiKey: false,
+    hasApiKey: false,
+    apiKeyMask: null,
+    binaryPath: null,
+    resolvedBinaryPath: null,
+    serviceUrl: "http://192.168.1.10:8096",
+    lastOpenedAt: null,
+    accentColor: "#3f8f3a",
+    icon: "globe",
+    category: "影视",
+    order: 2,
+    lastError: null,
+  },
+];
+
 let cachedWindowKind: WindowKind | null = null;
 
 export function getWindowKind(): WindowKind {
@@ -1139,14 +1249,124 @@ export const api = {
     call<Read<NetworkStatusView>>("network_set_proxy", { enabled, server }),
 
   // Media Plugins & Unified Account Center (Phase 1)
-  pluginsList: (opts?: { silent?: boolean }) =>
-    call<Read<PluginView[]>>("plugins_list", undefined, opts),
-  pluginsSetEnabled: (id: string, enabled: boolean) =>
-    call<Read<PluginView>>("plugins_set_enabled", { id, enabled }),
-  pluginsUpdateConfig: (id: string, cfg: { apiKey?: string | null; binaryPath?: string | null }) =>
-    call<Read<PluginView>>("plugins_update_config", { id, ...cfg }),
+  pluginsList: (opts?: { silent?: boolean }): Promise<Read<PluginView[]>> => {
+    if (!isTauriRuntime()) {
+      return Promise.resolve({ rev: snapshot.rev, data: previewPlugins.map((p) => ({ ...p })) });
+    }
+    return call<Read<PluginView[]>>("plugins_list", undefined, opts);
+  },
+  pluginsSetEnabled: (id: string, enabled: boolean): Promise<Read<PluginView>> => {
+    if (!isTauriRuntime()) {
+      previewPlugins = previewPlugins.map((p) => (p.id === id ? { ...p, enabled } : p));
+      const found = previewPlugins.find((p) => p.id === id) ?? previewPlugins[0];
+      notifyDomains(["plugins"]);
+      return Promise.resolve({ rev: snapshot.rev, data: { ...found } });
+    }
+    return call<Read<PluginView>>("plugins_set_enabled", { id, enabled });
+  },
+  pluginsUpdateConfig: (
+    id: string,
+    cfg: { apiKey?: string | null; binaryPath?: string | null; serviceUrl?: string | null },
+  ): Promise<Read<PluginView>> => {
+    if (!isTauriRuntime()) {
+      previewPlugins = previewPlugins.map((p) => {
+        if (p.id !== id) return p;
+        const nextBinary = cfg.binaryPath !== undefined ? cfg.binaryPath : p.binaryPath;
+        const nextUrl = cfg.serviceUrl !== undefined ? cfg.serviceUrl : p.serviceUrl;
+        return {
+          ...p,
+          binaryPath: nextBinary,
+          resolvedBinaryPath: nextBinary ?? p.resolvedBinaryPath,
+          serviceUrl: nextUrl,
+        };
+      });
+      const found = previewPlugins.find((p) => p.id === id) ?? previewPlugins[0];
+      notifyDomains(["plugins"]);
+      return Promise.resolve({ rev: snapshot.rev, data: { ...found } });
+    }
+    return call<Read<PluginView>>("plugins_update_config", { id, ...cfg });
+  },
   pluginsRunMediaSync: (gameId?: string | null) =>
     call<Commit>("plugins_run_media_sync", { gameId: gameId ?? null }),
+
+  // External Media Launcher Handoff (Stage 1)
+  mediaPluginLaunch: async (id: string, opts?: InvokeOptions): Promise<MediaLaunchSnapshot> => {
+    if (!isTauriRuntime()) {
+      const nowIso = new Date().toISOString();
+      previewPlugins = previewPlugins.map((p) => (p.id === id ? { ...p, lastOpenedAt: nowIso } : p));
+      notifyDomains(["plugins"]);
+      const next: MediaLaunchSnapshot =
+        id === "emby-web"
+          ? { phase: "idle", pluginId: id, spawnedByUs: false, exitCode: null }
+          : { phase: "launching", pluginId: id, spawnedByUs: true, exitCode: null };
+      updateMediaLaunchState(next);
+      return next;
+    }
+    const res = await call<MediaLaunchSnapshot>("media_plugin_launch", { id }, opts);
+    updateMediaLaunchState(res);
+    return res;
+  },
+  mediaPluginWaitMore: async (opts?: InvokeOptions): Promise<MediaLaunchSnapshot> => {
+    if (!isTauriRuntime()) {
+      const next: MediaLaunchSnapshot = {
+        phase: "launching",
+        pluginId: mediaLaunchState.pluginId ?? "embyview",
+        spawnedByUs: mediaLaunchState.spawnedByUs,
+        exitCode: null,
+      };
+      updateMediaLaunchState(next);
+      return next;
+    }
+    const res = await call<MediaLaunchSnapshot>("media_plugin_wait_more", undefined, opts);
+    updateMediaLaunchState(res);
+    return res;
+  },
+  mediaPluginCancel: async (opts?: InvokeOptions): Promise<MediaLaunchSnapshot> => {
+    if (!isTauriRuntime()) {
+      const next: MediaLaunchSnapshot = {
+        phase: "idle",
+        pluginId: null,
+        spawnedByUs: false,
+        exitCode: null,
+      };
+      updateMediaLaunchState(next);
+      return next;
+    }
+    const res = await call<MediaLaunchSnapshot>("media_plugin_cancel", undefined, opts);
+    updateMediaLaunchState(res);
+    return res;
+  },
+  mediaPluginAckExit: async (opts?: InvokeOptions): Promise<MediaLaunchSnapshot> => {
+    if (!isTauriRuntime()) {
+      const next: MediaLaunchSnapshot = {
+        phase: "idle",
+        pluginId: null,
+        spawnedByUs: false,
+        exitCode: null,
+      };
+      updateMediaLaunchState(next);
+      return next;
+    }
+    const res = await call<MediaLaunchSnapshot>("media_plugin_ack_exit", undefined, opts);
+    updateMediaLaunchState(res);
+    return res;
+  },
+  mediaPluginState: async (opts?: InvokeOptions): Promise<MediaLaunchSnapshot> => {
+    if (!isTauriRuntime()) {
+      return mediaLaunchState;
+    }
+    const res = await call<MediaLaunchSnapshot>("media_plugin_state", undefined, opts);
+    updateMediaLaunchState(res);
+    return res;
+  },
+  mediaPluginRediscover: (id: string, opts?: InvokeOptions): Promise<Read<PluginView>> => {
+    if (!isTauriRuntime()) {
+      const found = previewPlugins.find((p) => p.id === id) ?? previewPlugins[0];
+      notifyDomains(["plugins"]);
+      return Promise.resolve({ rev: snapshot.rev, data: { ...found } });
+    }
+    return call<Read<PluginView>>("media_plugin_rediscover", { id }, opts);
+  },
   accountsList: (opts?: { silent?: boolean }) =>
     call<Read<AccountView[]>>("accounts_list", undefined, opts),
   accountsBeginLogin: (provider: AccountProvider) =>
@@ -1280,8 +1500,16 @@ export interface BridgeInitState {
   error: string | null;
 }
 
+export const EMPTY_MEDIA_LAUNCH: MediaLaunchSnapshot = {
+  phase: "idle",
+  pluginId: null,
+  spawnedByUs: false,
+  exitCode: null,
+};
+
 let snapshot: AppSnapshot = EMPTY_SNAPSHOT;
 let syncStatus: SyncStatusView = EMPTY_SYNC_STATUS;
+let mediaLaunchState: MediaLaunchSnapshot = EMPTY_MEDIA_LAUNCH;
 let bridgeReady = false;
 let bridgeInitState: BridgeInitState = { status: "loading", error: null };
 let initialized = false;
@@ -1293,6 +1521,24 @@ const unlisteners: UnlistenFn[] = [];
 const storeSubs = new Set<() => void>();
 const syncStoreSubs = new Set<() => void>();
 const syncProgressSubs = new Set<(status: SyncStatusView) => void>();
+const mediaLaunchStoreSubs = new Set<() => void>();
+const mediaLaunchEventSubs = new Set<(state: MediaLaunchSnapshot) => void>();
+
+function updateMediaLaunchState(next: MediaLaunchSnapshot, notifyEventSubs = true) {
+  if (
+    mediaLaunchState.phase === next.phase &&
+    mediaLaunchState.pluginId === next.pluginId &&
+    mediaLaunchState.spawnedByUs === next.spawnedByUs &&
+    mediaLaunchState.exitCode === next.exitCode
+  ) {
+    return;
+  }
+  mediaLaunchState = next;
+  mediaLaunchStoreSubs.forEach((cb) => cb());
+  if (notifyEventSubs) {
+    mediaLaunchEventSubs.forEach((cb) => cb(next));
+  }
+}
 
 function updateSyncStatus(next: SyncStatusView, notifyEventSubs: boolean) {
   syncStatus = next;
@@ -1377,6 +1623,45 @@ function drainPendingEvents() {
 
 async function requestResync(sendReadyAck: boolean): Promise<void> {
   if (!isTauriRuntime()) {
+    const pv = getPreviewParams();
+    if (pv.screen || pv.skipBoot) {
+      snapshot = {
+        ...snapshot,
+        settings: { ...snapshot.settings, setupComplete: true },
+        controllers: [
+          {
+            deviceId: "preview-pad-1",
+            playerSlot: 1,
+            name: "DualSense Wireless Controller",
+            transport: "bluetooth",
+            transportDiagnostic: null,
+            battery: { kind: "percent", value: 84 },
+            connected: true,
+          },
+        ],
+      };
+    }
+    if (pv.mediaState === "s2") {
+      updateMediaLaunchState(
+        { phase: "launching", pluginId: "embyview", spawnedByUs: true, exitCode: null },
+        false,
+      );
+    } else if (pv.mediaState === "s3-not-found") {
+      updateMediaLaunchState(
+        { phase: "not_found", pluginId: "embyview", spawnedByUs: false, exitCode: null },
+        false,
+      );
+    } else if (pv.mediaState === "s3-timeout" || pv.mediaState === "s3-unresponsive") {
+      updateMediaLaunchState(
+        { phase: "unresponsive", pluginId: "embyview", spawnedByUs: true, exitCode: null },
+        false,
+      );
+    } else if (pv.mediaState === "s3-crashed") {
+      updateMediaLaunchState(
+        { phase: "crashed", pluginId: "embyview", spawnedByUs: true, exitCode: 1 },
+        false,
+      );
+    }
     bridgeReady = true;
     bridgeInitState = { status: "ready", error: null };
     notifyStore();
@@ -1426,6 +1711,7 @@ async function requestResync(sendReadyAck: boolean): Promise<void> {
 
 export async function retryBridgeInit(): Promise<void> {
   await requestResync(true);
+  void api.mediaPluginState({ silent: true }).catch(() => {});
 }
 
 export async function initBridge(): Promise<void> {
@@ -1433,6 +1719,45 @@ export async function initBridge(): Promise<void> {
   initialized = true;
 
   if (!isTauriRuntime()) {
+    const pv = getPreviewParams();
+    if (pv.screen || pv.skipBoot) {
+      snapshot = {
+        ...snapshot,
+        settings: { ...snapshot.settings, setupComplete: true },
+        controllers: [
+          {
+            deviceId: "preview-pad-1",
+            playerSlot: 1,
+            name: "DualSense Wireless Controller",
+            transport: "bluetooth",
+            transportDiagnostic: null,
+            battery: { kind: "percent", value: 84 },
+            connected: true,
+          },
+        ],
+      };
+    }
+    if (pv.mediaState === "s2") {
+      updateMediaLaunchState(
+        { phase: "launching", pluginId: "embyview", spawnedByUs: true, exitCode: null },
+        false,
+      );
+    } else if (pv.mediaState === "s3-not-found") {
+      updateMediaLaunchState(
+        { phase: "not_found", pluginId: "embyview", spawnedByUs: false, exitCode: null },
+        false,
+      );
+    } else if (pv.mediaState === "s3-timeout" || pv.mediaState === "s3-unresponsive") {
+      updateMediaLaunchState(
+        { phase: "unresponsive", pluginId: "embyview", spawnedByUs: true, exitCode: null },
+        false,
+      );
+    } else if (pv.mediaState === "s3-crashed") {
+      updateMediaLaunchState(
+        { phase: "crashed", pluginId: "embyview", spawnedByUs: true, exitCode: 1 },
+        false,
+      );
+    }
     bridgeReady = true;
     bridgeInitState = { status: "ready", error: null };
     notifyStore();
@@ -1527,6 +1852,9 @@ export async function initBridge(): Promise<void> {
         dlcImagesSubs.forEach((cb) => cb(e.payload));
       }
     }),
+    listen<MediaLaunchSnapshot>("media-launch-state", (e) => {
+      updateMediaLaunchState(e.payload, true);
+    }),
     listen<{ message: string }>("window:diagnostic", (e) => {
       if (e.payload?.message) {
         toast.push({ kind: "error", title: "系统提示", body: e.payload.message });
@@ -1548,6 +1876,7 @@ export async function initBridge(): Promise<void> {
   });
 
   await requestResync(true);
+  void api.mediaPluginState({ silent: true }).catch(() => {});
 }
 
 // ---- Subscriptions & React Hooks ----
@@ -1691,6 +2020,27 @@ export function onDlcImagesReady(cb: (gameId: string) => void): () => void {
   return () => {
     dlcImagesSubs.delete(cb);
   };
+}
+
+export function onMediaLaunchState(cb: (state: MediaLaunchSnapshot) => void): () => void {
+  mediaLaunchEventSubs.add(cb);
+  return () => {
+    mediaLaunchEventSubs.delete(cb);
+  };
+}
+
+export function getMediaLaunchSnapshot(): MediaLaunchSnapshot {
+  return mediaLaunchState;
+}
+
+export function useMediaLaunchState(): MediaLaunchSnapshot {
+  return useSyncExternalStore(
+    (cb) => {
+      mediaLaunchStoreSubs.add(cb);
+      return () => mediaLaunchStoreSubs.delete(cb);
+    },
+    () => mediaLaunchState,
+  );
 }
 
 export function getSyncStatusSnapshot(): SyncStatusView {

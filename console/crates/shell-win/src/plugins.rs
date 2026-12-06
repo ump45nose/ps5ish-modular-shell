@@ -3,12 +3,19 @@ use crate::{dpapi::SecretVault, steam_http};
 use reqwest::{redirect::Policy, Client, Url};
 use shell_core::{
     error::{ErrorCode, PortError},
-    plugins::{self, MediaMagic, PluginConfigEntry, PluginManifest, PluginStateDoc, PluginView},
+    plugins::{
+        self, MediaLaunchPhase, MediaLaunchSnapshot, MediaMagic, PluginConfigEntry, PluginManifest,
+        PluginStateDoc, PluginView,
+    },
     ports::{PortResult, StorageFs},
     storage_io::{load_document, save_document, LoadedDocument},
 };
 use std::{
-    os::windows::{io::AsRawHandle, process::CommandExt},
+    os::windows::{
+        ffi::OsStringExt,
+        io::{AsRawHandle, FromRawHandle, OwnedHandle},
+        process::CommandExt,
+    },
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{
@@ -17,12 +24,24 @@ use std::{
     },
     time::{Duration, Instant},
 };
+use windows::core::BOOL;
 use windows::Win32::{
-    Foundation::{CloseHandle, HANDLE},
+    Foundation::{CloseHandle, HANDLE, HWND, LPARAM, WAIT_OBJECT_0},
+    Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
     System::JobObjects::{
         AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
         SetInformationJobObject, TerminateJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
         JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    },
+    System::Threading::{
+        AttachThreadInput, GetCurrentThreadId, GetExitCodeProcess, OpenProcess,
+        QueryFullProcessImageNameW, WaitForSingleObject, PROCESS_ACCESS_RIGHTS, PROCESS_NAME_WIN32,
+        PROCESS_QUERY_LIMITED_INFORMATION,
+    },
+    UI::WindowsAndMessaging::{
+        AllowSetForegroundWindow, BringWindowToTop, EnumWindows, GetForegroundWindow, GetWindow,
+        GetWindowLongW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow,
+        ShowWindow, GWL_EXSTYLE, GW_OWNER, SW_RESTORE, SW_SHOW, WS_EX_TOOLWINDOW,
     },
 };
 
@@ -101,7 +120,10 @@ fn valid_id(id: &str) -> bool {
         && id.parse::<u64>().is_ok_and(|n| n > 0)
 }
 fn known(id: &str) -> bool {
-    matches!(id, "steamgriddb" | "ytdlp-trailer" | "theme-bgm")
+    matches!(
+        id,
+        "steamgriddb" | "ytdlp-trailer" | "theme-bgm" | "embyview" | "emby-web"
+    )
 }
 fn view(
     fs: &dyn StorageFs,
@@ -111,13 +133,28 @@ fn view(
 ) -> PortResult<PluginView> {
     let key = SecretVault::get_from(fs, root, &secret_key(&m.id))?;
     let has_key = key.as_ref().is_some_and(|x| !x.is_empty());
+    let resolved = match m.id.as_str() {
+        "embyview" => PluginRuntime::detect_embyview(entry.binary_path.as_deref()),
+        "ytdlp-trailer" | "theme-bgm" => {
+            PluginRuntime::detect_ytdlp(entry.binary_path.as_deref(), root)
+        }
+        _ => None,
+    };
     let reason = if !known(&m.id) {
         Some("Unsupported plugin".to_string())
     } else if m.requires_api_key && !has_key {
         Some("API key required".to_string())
-    } else if m.id == "ytdlp-trailer"
-        && PluginRuntime::detect_ytdlp(entry.binary_path.as_deref(), root).is_none()
+    } else if m.id == "embyview" && resolved.is_none() {
+        Some("EmbyView not found".to_string())
+    } else if m.id == "emby-web"
+        && entry
+            .service_url
+            .as_deref()
+            .and_then(valid_service_url)
+            .is_none()
     {
+        Some("Service URL required".to_string())
+    } else if m.id == "ytdlp-trailer" && resolved.is_none() {
         Some("yt-dlp not found".to_string())
     } else {
         None
@@ -138,6 +175,13 @@ fn view(
         has_api_key: has_key,
         api_key_mask: mask,
         binary_path: entry.binary_path,
+        resolved_binary_path: resolved.map(|p| p.to_string_lossy().into_owned()),
+        service_url: entry.service_url,
+        last_opened_at: entry.last_opened_at,
+        accent_color: m.accent_color,
+        icon: m.icon,
+        category: m.category,
+        order: m.order,
         last_error: entry.last_error,
     })
 }
@@ -215,7 +259,11 @@ impl PluginRuntime {
         plugins::discover_manifests(fs, plugin_dirs)
             .into_iter()
             .map(|m| {
-                let e = state.entries.get(&m.id).cloned().unwrap_or_default();
+                let e = state
+                    .entries
+                    .get(&m.id)
+                    .cloned()
+                    .unwrap_or_else(|| m.initial_config());
                 view(fs, data_root, m, e)
             })
             .collect()
@@ -230,7 +278,10 @@ impl PluginRuntime {
         let _lock = STATE_LOCK.lock().expect("plugin state lock poisoned");
         let m = find_manifest(fs, dirs, id)?;
         let mut state = load_state(fs, root)?;
-        let entry = state.entries.entry(id.to_owned()).or_default();
+        let entry = state
+            .entries
+            .entry(id.to_owned())
+            .or_insert_with(|| m.initial_config());
         entry.enabled = enabled;
         entry.last_error = None;
         let result = view(fs, root, m, entry.clone())?;
@@ -244,10 +295,20 @@ impl PluginRuntime {
         id: &str,
         api_key_change: Option<Option<String>>,
         binary_path_change: Option<Option<String>>,
+        service_url_change: Option<Option<String>>,
     ) -> PortResult<PluginView> {
         let _lock = STATE_LOCK.lock().expect("plugin state lock poisoned");
         let m = find_manifest(fs, dirs, id)?;
         let mut state = load_state(fs, root)?;
+        let service_url_change = match service_url_change {
+            Some(Some(value)) if !value.trim().is_empty() => Some(Some(
+                valid_service_url(value.trim())
+                    .ok_or_else(|| err(ErrorCode::InvalidArgument, "Invalid service URL"))?
+                    .to_string(),
+            )),
+            Some(_) => Some(None),
+            None => None,
+        };
         if let Some(change) = api_key_change {
             SecretVault::update_from(
                 fs,
@@ -259,14 +320,60 @@ impl PluginRuntime {
                     .map(str::as_bytes),
             )?;
         }
-        let entry = state.entries.entry(id.to_owned()).or_default();
+        let entry = state
+            .entries
+            .entry(id.to_owned())
+            .or_insert_with(|| m.initial_config());
         if let Some(change) = binary_path_change {
             entry.binary_path = change.filter(|v| !v.trim().is_empty());
+        }
+        if let Some(change) = service_url_change {
+            entry.service_url = change;
         }
         entry.last_error = None;
         let result = view(fs, root, m, entry.clone())?;
         save_state(fs, root, &state)?;
         Ok(result)
+    }
+    pub fn record_opened(
+        fs: &dyn StorageFs,
+        dirs: &[PathBuf],
+        root: &Path,
+        id: &str,
+    ) -> PortResult<()> {
+        let _lock = STATE_LOCK.lock().expect("plugin state lock poisoned");
+        let m = find_manifest(fs, dirs, id)?;
+        let mut state = load_state(fs, root)?;
+        let entry = state
+            .entries
+            .entry(id.to_owned())
+            .or_insert_with(|| m.initial_config());
+        entry.last_opened_at = Some(chrono::Utc::now().to_rfc3339());
+        save_state(fs, root, &state)
+    }
+    pub fn open_web(url: &str) -> PortResult<()> {
+        let url = valid_service_url(url)
+            .ok_or_else(|| err(ErrorCode::InvalidArgument, "Invalid service URL"))?;
+        crate::process::shell_open_os(std::ffi::OsStr::new(url.as_str()))
+    }
+    pub fn detect_embyview(configured: Option<&str>) -> Option<PathBuf> {
+        use winreg::{
+            enums::{
+                HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY,
+            },
+            RegKey,
+        };
+        let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+        let registry = || {
+            [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE].into_iter().flat_map(|hive| {
+            [KEY_READ | KEY_WOW64_64KEY, KEY_READ | KEY_WOW64_32KEY].into_iter().filter_map(move |flags| {
+                let key = RegKey::predef(hive).open_subkey_with_flags(r"Software\Microsoft\Windows\CurrentVersion\App Paths\EmbyView.exe", flags).ok()?;
+                let value: String = key.get_value("").ok()?;
+                Some(PathBuf::from(value.trim().trim_matches('"')))
+            })
+        })
+        };
+        detect_embyview_at(configured, local.as_deref(), registry)
     }
     pub fn sync_official_media(
         fs: &dyn StorageFs,
@@ -1151,6 +1258,7 @@ mod runtime_tests {
             "steamgriddb",
             Some(Some("supersecret".into())),
             Some(Some("C:/test.exe".into())),
+            None,
         )
         .unwrap();
         assert!(v.has_api_key && v.available);
@@ -1159,12 +1267,14 @@ mod runtime_tests {
         assert!(!state.windows(11).any(|w| w == b"supersecret"));
         let vault = std::fs::read(root.join("accounts/vault.bin")).unwrap();
         assert!(!vault.windows(11).any(|w| w == b"supersecret"));
-        let v = PluginRuntime::update_config(&fs, &dirs, &root, "steamgriddb", None, Some(None))
-            .unwrap();
+        let v =
+            PluginRuntime::update_config(&fs, &dirs, &root, "steamgriddb", None, Some(None), None)
+                .unwrap();
         assert!(v.has_api_key);
         assert_eq!(v.binary_path, None);
-        let v = PluginRuntime::update_config(&fs, &dirs, &root, "steamgriddb", Some(None), None)
-            .unwrap();
+        let v =
+            PluginRuntime::update_config(&fs, &dirs, &root, "steamgriddb", Some(None), None, None)
+                .unwrap();
         assert!(!v.has_api_key && !v.available);
         drop(fs);
         std::fs::remove_dir_all(root).unwrap();
@@ -1196,6 +1306,7 @@ mod runtime_tests {
             &root,
             "steamgriddb",
             Some(Some("key".into())),
+            None,
             None,
         )
         .unwrap();
@@ -1239,6 +1350,167 @@ mod runtime_tests {
         });
         drop(fs);
         std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn media_plugins_default_to_enabled_and_preserve_explicit_disable() {
+        let (root, fs, dirs) = fixture();
+        for (id, manifest) in [
+            (
+                "embyview",
+                include_str!("../../../plugins/embyview/plugin.json"),
+            ),
+            (
+                "emby-web",
+                include_str!("../../../plugins/emby-web/plugin.json"),
+            ),
+        ] {
+            std::fs::create_dir_all(dirs[0].join(id)).unwrap();
+            std::fs::write(dirs[0].join(id).join("plugin.json"), manifest).unwrap();
+        }
+        let views = PluginRuntime::list_views(&fs, &dirs, &root).unwrap();
+        assert!(views
+            .iter()
+            .filter(|v| v.id.starts_with("emby"))
+            .all(|v| v.enabled));
+        let config = PluginRuntime::update_config(
+            &fs,
+            &dirs,
+            &root,
+            "emby-web",
+            None,
+            None,
+            Some(Some("https://example.invalid:8920/web/".into())),
+        )
+        .unwrap();
+        assert!(config.enabled && config.available);
+        assert!(PluginRuntime::update_config(
+            &fs,
+            &dirs,
+            &root,
+            "emby-web",
+            None,
+            None,
+            Some(Some("file:///foo".into()))
+        )
+        .is_err());
+        PluginRuntime::record_opened(&fs, &dirs, &root, "emby-web").unwrap();
+        let config =
+            PluginRuntime::update_config(&fs, &dirs, &root, "emby-web", None, None, None).unwrap();
+        assert!(config
+            .last_opened_at
+            .as_deref()
+            .is_some_and(|v| chrono::DateTime::parse_from_rfc3339(v).is_ok()));
+        assert!(config.service_url.is_some());
+        let config = PluginRuntime::update_config(
+            &fs,
+            &dirs,
+            &root,
+            "emby-web",
+            None,
+            None,
+            Some(Some(" ".into())),
+        )
+        .unwrap();
+        assert!(config.service_url.is_none() && !config.available);
+        PluginRuntime::set_enabled(&fs, &dirs, &root, "embyview", false).unwrap();
+        let config = PluginRuntime::update_config(
+            &fs,
+            &dirs,
+            &root,
+            "embyview",
+            None,
+            Some(Some("Z:/missing.exe".into())),
+            None,
+        )
+        .unwrap();
+        assert!(!config.enabled);
+        assert!(
+            !PluginRuntime::list_views(&fs, &dirs, &root)
+                .unwrap()
+                .into_iter()
+                .find(|v| v.id == "embyview")
+                .unwrap()
+                .enabled
+        );
+        drop(fs);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn detect_embyview_priorities_and_fallback() {
+        let (root, fs, _) = fixture();
+        let manual = root.join("manual.exe");
+        let local = root.join("Programs/EmbyView/EmbyView.exe");
+        let registry = root.join("registered.exe");
+        std::fs::create_dir_all(local.parent().unwrap()).unwrap();
+        for p in [&manual, &local, &registry] {
+            std::fs::write(p, b"fixture").unwrap();
+        }
+        let find = || {
+            detect_embyview_at(manual.to_str(), Some(&root), || {
+                [root.join("missing.exe"), registry.clone()].into_iter()
+            })
+        };
+        assert_eq!(find(), Some(manual.clone()));
+        std::fs::remove_file(&manual).unwrap();
+        assert_eq!(find(), Some(local.clone()));
+        std::fs::remove_file(&local).unwrap();
+        assert_eq!(find(), Some(registry.clone()));
+        std::fs::remove_file(&registry).unwrap();
+        assert_eq!(find(), None);
+        drop(fs);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn media_lifecycle_all_transitions() {
+        use MediaLaunchPhase::*;
+        let now = Instant::now();
+        let mut state = MediaLifecycle::default();
+        state.start(NotFound, false, now);
+        assert_eq!(state.snapshot.phase, NotFound);
+        assert!(!state.snapshot.spawned_by_us);
+        assert!(state.ack_exit());
+        assert_eq!(state.snapshot.phase, Idle);
+        state.start(Launching, true, now);
+        assert!(!state.observe(now + Duration::from_secs(14), false, None));
+        assert!(state.observe(now + MEDIA_TIMEOUT, false, None));
+        assert_eq!(state.snapshot.phase, Unresponsive);
+        assert!(state.wait_more(now + MEDIA_TIMEOUT));
+        assert_eq!(state.snapshot.phase, Launching);
+        assert!(!state.observe(now + MEDIA_TIMEOUT + Duration::from_secs(14), false, None));
+        assert!(state.observe(now + MEDIA_TIMEOUT + Duration::from_secs(14), true, None));
+        assert_eq!(state.snapshot.phase, Running);
+        assert!(state.observe(now + MEDIA_TIMEOUT, false, Some(0)));
+        assert_eq!(state.snapshot.phase, Exited);
+        assert_eq!(state.snapshot.exit_code, Some(0));
+        state.settle_exit();
+        assert_eq!(state.snapshot.phase, Idle);
+        state.start(Running, false, now);
+        state
+            .cancel(|| panic!("must not terminate an existing process"))
+            .unwrap();
+        assert_eq!(state.snapshot.phase, Idle);
+        state.start(Launching, true, now);
+        let mut killed = false;
+        state
+            .cancel(|| {
+                killed = true;
+                Ok(())
+            })
+            .unwrap();
+        assert!(killed);
+        assert_eq!(state.snapshot.phase, Idle);
+        state.start(Launching, true, now);
+        assert!(state.observe(now, false, Some(42)));
+        assert_eq!(state.snapshot.phase, Crashed);
+        assert_eq!(state.snapshot.exit_code, Some(42));
+        assert_eq!(
+            serde_json::to_value(&state.snapshot).unwrap(),
+            serde_json::json!({"phase":"crashed","pluginId":"embyview","spawnedByUs":true,"exitCode":42})
+        );
+        state.settle_exit();
+        assert_eq!(state.snapshot.phase, Crashed);
+        assert!(state.ack_exit());
+        assert_eq!(state.snapshot.phase, Idle);
     }
     #[test]
     fn ytdlp_arguments_keep_untrusted_title_in_one_argument() {
@@ -1322,6 +1594,7 @@ mod runtime_tests {
             "steamgriddb",
             Some(Some("invalid-key-must-not-be-called".into())),
             None,
+            None,
         )
         .unwrap();
         PluginRuntime::update_config(
@@ -1331,6 +1604,7 @@ mod runtime_tests {
             "ytdlp-trailer",
             None,
             Some(Some(fake_ytdlp.to_string_lossy().into_owned())),
+            None,
         )
         .unwrap();
         PluginRuntime::set_enabled(&fs, &dirs, &root, "steamgriddb", true).unwrap();
@@ -1362,5 +1636,476 @@ mod runtime_tests {
 
         drop(fs);
         std::fs::remove_dir_all(root).unwrap();
+    }
+}
+
+fn valid_service_url(value: &str) -> Option<Url> {
+    if !(value.starts_with("http://") || value.starts_with("https://"))
+        || value.chars().any(char::is_whitespace)
+    {
+        return None;
+    }
+    let authority = value.split_once("://")?.1.split(['/', '?', '#']).next()?;
+    if authority.is_empty() || value.contains('\\') || value.chars().any(char::is_control) {
+        return None;
+    }
+    let url = Url::parse(value).ok()?;
+    url.host_str()?;
+    Some(url)
+}
+
+fn detect_embyview_at<I: Iterator<Item = PathBuf>>(
+    configured: Option<&str>,
+    local_app_data: Option<&Path>,
+    registry: impl FnOnce() -> I,
+) -> Option<PathBuf> {
+    configured
+        .filter(|s| !s.trim().is_empty())
+        .map(PathBuf::from)
+        .into_iter()
+        .chain(local_app_data.map(|d| d.join("Programs/EmbyView/EmbyView.exe")))
+        .find(|p| p.is_file())
+        .or_else(|| registry().find(|p| p.is_file()))
+}
+
+const MEDIA_TIMEOUT: Duration = Duration::from_secs(15);
+#[derive(Default)]
+struct MediaLifecycle {
+    snapshot: MediaLaunchSnapshot,
+    deadline: Option<Instant>,
+}
+impl MediaLifecycle {
+    fn start(&mut self, phase: MediaLaunchPhase, spawned: bool, now: Instant) {
+        self.snapshot = MediaLaunchSnapshot {
+            phase,
+            plugin_id: Some("embyview".into()),
+            spawned_by_us: spawned,
+            exit_code: None,
+        };
+        self.deadline = (phase == MediaLaunchPhase::Launching).then_some(now + MEDIA_TIMEOUT);
+    }
+    fn observe(&mut self, now: Instant, visible: bool, exit: Option<u32>) -> bool {
+        use MediaLaunchPhase::*;
+        if let Some(code) = exit {
+            self.snapshot.exit_code = Some(code);
+            self.snapshot.phase = if code == 0 { Exited } else { Crashed };
+        } else if self.snapshot.phase == Launching {
+            if visible {
+                self.snapshot.phase = Running;
+            } else if self.deadline.is_some_and(|d| now >= d) {
+                self.snapshot.phase = Unresponsive;
+            } else {
+                return false;
+            }
+        } else {
+            return false;
+        }
+        self.deadline = None;
+        true
+    }
+    fn wait_more(&mut self, now: Instant) -> bool {
+        if self.snapshot.phase != MediaLaunchPhase::Unresponsive {
+            return false;
+        }
+        self.snapshot.phase = MediaLaunchPhase::Launching;
+        self.deadline = Some(now + MEDIA_TIMEOUT);
+        true
+    }
+    fn settle_exit(&mut self) {
+        if self.snapshot.phase == MediaLaunchPhase::Exited {
+            *self = Self::default();
+        }
+    }
+    fn ack_exit(&mut self) -> bool {
+        if matches!(
+            self.snapshot.phase,
+            MediaLaunchPhase::NotFound | MediaLaunchPhase::Crashed
+        ) {
+            *self = Self::default();
+            true
+        } else {
+            false
+        }
+    }
+    fn cancel(&mut self, terminate: impl FnOnce() -> PortResult<()>) -> PortResult<()> {
+        if self.snapshot.spawned_by_us {
+            terminate()?;
+        }
+        *self = Self::default();
+        Ok(())
+    }
+}
+enum MediaProcess {
+    Child(Child),
+    Existing { pid: u32, handle: OwnedHandle },
+}
+impl MediaProcess {
+    fn pid(&self) -> u32 {
+        match self {
+            Self::Child(c) => c.id(),
+            Self::Existing { pid, .. } => *pid,
+        }
+    }
+    fn handle(&self) -> HANDLE {
+        HANDLE(match self {
+            Self::Child(c) => c.as_raw_handle(),
+            Self::Existing { handle, .. } => handle.as_raw_handle(),
+        })
+    }
+    fn exit_code(&self) -> Option<u32> {
+        if unsafe { WaitForSingleObject(self.handle(), 0) } != WAIT_OBJECT_0 {
+            return None;
+        }
+        let mut code = 1;
+        let _ = unsafe { GetExitCodeProcess(self.handle(), &mut code) };
+        Some(code)
+    }
+    fn terminate(&mut self) -> PortResult<()> {
+        if let Self::Child(child) = self {
+            if child
+                .try_wait()
+                .map_err(|_| err(ErrorCode::Io, "Unable to monitor EmbyView"))?
+                .is_none()
+            {
+                child
+                    .kill()
+                    .map_err(|_| err(ErrorCode::Io, "Unable to terminate EmbyView"))?;
+                child
+                    .wait()
+                    .map_err(|_| err(ErrorCode::Io, "Unable to wait for EmbyView"))?;
+            }
+        }
+        Ok(())
+    }
+}
+fn visible_windows() -> Vec<(u32, usize)> {
+    unsafe extern "system" fn each(hwnd: HWND, data: LPARAM) -> BOOL {
+        if !unsafe { IsWindowVisible(hwnd) }.as_bool()
+            || unsafe { IsIconic(hwnd) }.as_bool()
+            || unsafe { GetWindow(hwnd, GW_OWNER) }.is_ok()
+            || (unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32 & WS_EX_TOOLWINDOW.0) != 0
+        {
+            return BOOL(1);
+        }
+        let mut cloaked = 0u32;
+        if unsafe {
+            DwmGetWindowAttribute(
+                hwnd,
+                DWMWA_CLOAKED,
+                (&mut cloaked as *mut u32).cast(),
+                std::mem::size_of::<u32>() as u32,
+            )
+        }
+        .is_err()
+            || cloaked != 0
+        {
+            return BOOL(1);
+        }
+        let mut pid = 0;
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+        let windows = unsafe { &mut *(data.0 as *mut Vec<(u32, usize)>) };
+        windows.push((pid, hwnd.0 as usize));
+        BOOL(1)
+    }
+    let mut windows = Vec::new();
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(&mut windows as *mut _ as isize)) };
+    windows
+}
+fn existing_instance(path: &Path) -> Option<(MediaProcess, usize)> {
+    let requested = path.canonicalize().ok()?;
+    for (pid, hwnd) in visible_windows() {
+        // SYNCHRONIZE (0x100000) is required for waiting on the opened process.
+        let Ok(raw) = (unsafe {
+            OpenProcess(
+                PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_ACCESS_RIGHTS(0x100000),
+                false,
+                pid,
+            )
+        }) else {
+            continue;
+        };
+        let handle = unsafe { OwnedHandle::from_raw_handle(raw.0) };
+        let mut buf = vec![0u16; 32768];
+        let mut len = buf.len() as u32;
+        if unsafe {
+            QueryFullProcessImageNameW(
+                raw,
+                PROCESS_NAME_WIN32,
+                windows::core::PWSTR(buf.as_mut_ptr()),
+                &mut len,
+            )
+        }
+        .is_err()
+        {
+            continue;
+        }
+        let actual = PathBuf::from(std::ffi::OsString::from_wide(&buf[..len as usize]));
+        if actual.canonicalize().ok().is_some_and(|p| {
+            p.to_string_lossy()
+                .eq_ignore_ascii_case(&requested.to_string_lossy())
+        }) {
+            let process = MediaProcess::Existing { pid, handle };
+            if process.exit_code().is_none() {
+                return Some((process, hwnd));
+            }
+        }
+    }
+    None
+}
+fn foreground(hwnd: usize, restore: bool) {
+    if hwnd == 0 {
+        return;
+    }
+    let hwnd = HWND(hwnd as *mut _);
+    unsafe {
+        let current_tid = GetCurrentThreadId();
+        let target_tid = GetWindowThreadProcessId(hwnd, None);
+        let fg_hwnd = GetForegroundWindow();
+        let fg_tid = if !fg_hwnd.0.is_null() {
+            GetWindowThreadProcessId(fg_hwnd, None)
+        } else {
+            0
+        };
+        let attached_fg = fg_tid != 0
+            && fg_tid != current_tid
+            && AttachThreadInput(current_tid, fg_tid, true).as_bool();
+        let attached_target = target_tid != 0
+            && target_tid != current_tid
+            && target_tid != fg_tid
+            && AttachThreadInput(current_tid, target_tid, true).as_bool();
+        if restore && IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        } else {
+            let _ = ShowWindow(hwnd, SW_SHOW);
+        }
+        let _ = BringWindowToTop(hwnd);
+        let _ = SetForegroundWindow(hwnd);
+        if attached_target {
+            let _ = AttachThreadInput(current_tid, target_tid, false);
+        }
+        if attached_fg {
+            let _ = AttachThreadInput(current_tid, fg_tid, false);
+        }
+    }
+}
+#[derive(Default)]
+struct MediaRuntime {
+    lifecycle: MediaLifecycle,
+    process: Option<MediaProcess>,
+    active_hwnd: Option<usize>,
+    generation: u64,
+}
+static MEDIA: Mutex<MediaRuntime> = Mutex::new(MediaRuntime {
+    lifecycle: MediaLifecycle {
+        snapshot: MediaLaunchSnapshot {
+            phase: MediaLaunchPhase::Idle,
+            plugin_id: None,
+            spawned_by_us: false,
+            exit_code: None,
+        },
+        deadline: None,
+    },
+    process: None,
+    active_hwnd: None,
+    generation: 0,
+});
+
+impl PluginRuntime {
+    pub fn foreground_window(hwnd: usize, restore: bool) {
+        foreground(hwnd, restore);
+    }
+    pub fn focus_active_media_window() -> bool {
+        let (is_running, pid, cached_hwnd) = {
+            let state = MEDIA.lock().expect("media state lock");
+            (
+                state.lifecycle.snapshot.phase == MediaLaunchPhase::Running,
+                state.process.as_ref().map(MediaProcess::pid),
+                state.active_hwnd,
+            )
+        };
+        if !is_running {
+            return false;
+        }
+        let target_hwnd = pid
+            .and_then(|target_pid| {
+                visible_windows()
+                    .into_iter()
+                    .find(|(p, _)| *p == target_pid)
+                    .map(|(_, hwnd)| hwnd)
+            })
+            .or(cached_hwnd);
+        let Some(hwnd) = target_hwnd else {
+            return false;
+        };
+        if let Some(pid) = pid {
+            let _ = unsafe { AllowSetForegroundWindow(pid) };
+        }
+        foreground(hwnd, true);
+        true
+    }
+    pub fn media_state() -> MediaLaunchSnapshot {
+        MEDIA
+            .lock()
+            .expect("media state lock")
+            .lifecycle
+            .snapshot
+            .clone()
+    }
+    pub fn media_launch(
+        path: Option<&Path>,
+        main_hwnd: usize,
+        emit: impl Fn(MediaLaunchSnapshot) + Send + 'static,
+    ) -> PortResult<MediaLaunchSnapshot> {
+        let (snapshot, generation) = {
+            let mut state = MEDIA.lock().expect("media state lock");
+            if state.process.is_some() {
+                return Err(err(ErrorCode::FileBusy, "Media plugin already active"));
+            }
+            let now = Instant::now();
+            let Some(path) = path else {
+                state
+                    .lifecycle
+                    .start(MediaLaunchPhase::NotFound, false, now);
+                let snapshot = state.lifecycle.snapshot.clone();
+                drop(state);
+                emit(snapshot.clone());
+                return Ok(snapshot);
+            };
+            let (process, phase, spawned, active_hwnd) =
+                if let Some((process, hwnd)) = existing_instance(path) {
+                    let _ = unsafe { AllowSetForegroundWindow(process.pid()) };
+                    foreground(hwnd, false);
+                    (process, MediaLaunchPhase::Running, false, Some(hwnd))
+                } else {
+                    let mut command = Command::new(path);
+                    command.arg("--launcher=SOFALUD");
+                    if let Some(parent) = path.parent() {
+                        command.current_dir(parent);
+                    }
+                    let child = command
+                        .spawn()
+                        .map_err(|_| err(ErrorCode::Io, "Unable to launch EmbyView"))?;
+                    let _ = unsafe { AllowSetForegroundWindow(child.id()) };
+                    (
+                        MediaProcess::Child(child),
+                        MediaLaunchPhase::Launching,
+                        true,
+                        None,
+                    )
+                };
+            state.lifecycle.start(phase, spawned, Instant::now());
+            state.process = Some(process);
+            state.active_hwnd = active_hwnd;
+            state.generation += 1;
+            (state.lifecycle.snapshot.clone(), state.generation)
+        };
+        emit(snapshot.clone());
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_millis(100));
+            let action = {
+                let mut state = MEDIA.lock().expect("media state lock");
+                if state.generation != generation {
+                    break;
+                }
+                let Some(process) = state.process.as_ref() else {
+                    break;
+                };
+                let exit = process.exit_code();
+                let window = if exit.is_none()
+                    && state.lifecycle.snapshot.phase == MediaLaunchPhase::Launching
+                {
+                    visible_windows()
+                        .into_iter()
+                        .find(|(pid, _)| *pid == process.pid())
+                        .map(|(_, hwnd)| hwnd)
+                } else {
+                    None
+                };
+                if state
+                    .lifecycle
+                    .observe(Instant::now(), window.is_some(), exit)
+                {
+                    if let Some(hwnd) = window {
+                        state.active_hwnd = Some(hwnd);
+                    }
+                    if exit.is_some() {
+                        state.process = None;
+                        state.active_hwnd = None;
+                    }
+                    let snapshot = state.lifecycle.snapshot.clone();
+                    state.lifecycle.settle_exit();
+                    Some((snapshot, window, exit.is_some()))
+                } else {
+                    None
+                }
+            };
+            if let Some((snapshot, window, exited)) = action {
+                if let Some(hwnd) = window {
+                    foreground(hwnd, false);
+                }
+                if exited {
+                    foreground(main_hwnd, true);
+                }
+                emit(snapshot);
+                if exited {
+                    break;
+                }
+            }
+        });
+        Ok(snapshot)
+    }
+    pub fn media_wait_more(
+        emit: impl FnOnce(MediaLaunchSnapshot),
+    ) -> PortResult<MediaLaunchSnapshot> {
+        let snapshot = {
+            let mut state = MEDIA.lock().expect("media state lock");
+            if !state.lifecycle.wait_more(Instant::now()) {
+                return Err(err(
+                    ErrorCode::InvalidArgument,
+                    "Media plugin is not waiting",
+                ));
+            }
+            state.lifecycle.snapshot.clone()
+        };
+        emit(snapshot.clone());
+        Ok(snapshot)
+    }
+    pub fn media_cancel(
+        main_hwnd: usize,
+        emit: impl FnOnce(MediaLaunchSnapshot),
+    ) -> PortResult<MediaLaunchSnapshot> {
+        let snapshot = {
+            let mut state = MEDIA.lock().expect("media state lock");
+            let MediaRuntime {
+                lifecycle,
+                process,
+                active_hwnd,
+                generation,
+            } = &mut *state;
+            lifecycle.cancel(|| match process.as_mut() {
+                Some(process) => process.terminate(),
+                None => Ok(()),
+            })?;
+            *process = None;
+            *active_hwnd = None;
+            *generation += 1;
+            lifecycle.snapshot.clone()
+        };
+        foreground(main_hwnd, true);
+        emit(snapshot.clone());
+        Ok(snapshot)
+    }
+    pub fn media_ack_exit(
+        emit: impl FnOnce(MediaLaunchSnapshot),
+    ) -> PortResult<MediaLaunchSnapshot> {
+        let (changed, snapshot) = {
+            let mut state = MEDIA.lock().expect("media state lock");
+            let changed = state.lifecycle.ack_exit();
+            (changed, state.lifecycle.snapshot.clone())
+        };
+        if changed {
+            emit(snapshot.clone());
+        }
+        Ok(snapshot)
     }
 }

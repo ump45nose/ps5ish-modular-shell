@@ -19,6 +19,7 @@ import { SmartImg } from "./SmartImg";
 
 export const TOP_ITEMS = [
   "games",
+  "media",
   "network",
   "search",
   "downloads",
@@ -33,6 +34,7 @@ export type TopItem = (typeof TOP_ITEMS)[number];
 
 export interface TopBarProps {
   focus: TopItem | null;
+  activeSection?: "games" | "media";
   visible?: boolean;
   recoveryPendingCount?: number;
   onPick?: (item: TopItem) => void;
@@ -52,9 +54,10 @@ function Clock() {
   );
 }
 
-/** Original PS5-style full-width top bar: Games tab on the left; status & system actions on the right. */
+/** Original PS5-style full-width top bar: Games / Media tabs on the left; status & system actions on the right. */
 export function TopBar({
   focus,
+  activeSection = "games",
   visible = true,
   recoveryPendingCount = 0,
   onPick,
@@ -163,7 +166,42 @@ export function TopBar({
     );
   };
 
-  const gamesFocused = focus === "games";
+  const sectionTab = (id: "games" | "media", label: string) => {
+    const isActive = activeSection === id;
+    const isFocused = focus === id;
+    return (
+      <motion.button
+        key={id}
+        data-top-tab={id}
+        aria-current={isActive ? "page" : undefined}
+        onClick={() => handlePick(id)}
+        animate={{ scale: pressedId === id ? 0.94 : isFocused ? 1.04 : 1 }}
+        transition={itemScaleTransition}
+        className={`relative flex h-[52px] items-center px-3 text-[24px] transition-colors ${
+          isActive ? "font-semibold text-white" : "font-normal text-white/60 hover:text-white/85"
+        }`}
+      >
+        {isFocused && (
+          <>
+            <motion.span layoutId="topbar-focus-pill" transition={focusSpring} className="topbar-focus-pill" />
+            <motion.span
+              layoutId="topbar-focus-ring"
+              transition={focusSpring}
+              className="focus-ring"
+              style={{ ["--r" as string]: "999px", inset: -2 }}
+            />
+          </>
+        )}
+        <span className="relative z-10">{label}</span>
+        {isActive && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 left-1.5 right-1.5 h-[3px] bg-white"
+          />
+        )}
+      </motion.button>
+    );
+  };
 
   return (
     <LayoutGroup id="ps5-topbar">
@@ -175,27 +213,10 @@ export function TopBar({
           transition: "opacity 500ms ease, transform 500ms ease",
         }}
       >
-        {/* Left section: Games */}
-        <div className="flex items-center gap-2">
-          <motion.button
-            onClick={() => handlePick("games")}
-            animate={{ scale: pressedId === "games" ? 0.94 : gamesFocused ? 1.04 : 1 }}
-            transition={itemScaleTransition}
-            className="relative rounded-full px-5 py-2 text-[24px] font-semibold text-white"
-          >
-            {gamesFocused && (
-              <>
-                <motion.span layoutId="topbar-focus-pill" transition={focusSpring} className="topbar-focus-pill" />
-                <motion.span
-                  layoutId="topbar-focus-ring"
-                  transition={focusSpring}
-                  className="focus-ring"
-                  style={{ ["--r" as string]: "999px", inset: -2 }}
-                />
-              </>
-            )}
-            <span className="relative z-10">游戏</span>
-          </motion.button>
+        {/* Left section: Games / Media */}
+        <div className="flex items-center gap-4">
+          {sectionTab("games", "游戏")}
+          {sectionTab("media", "媒体")}
         </div>
 
         {/* Right utility actions & clock */}

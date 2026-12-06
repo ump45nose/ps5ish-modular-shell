@@ -532,7 +532,9 @@ dto!(PlatformActionResult {
 });
 dto!(CaptureView { id: String, game_id: Option<String>, captured_at: String, image: String, thumbnail: String, width: u32, height: u32, is_new: bool });
 
-pub use shell_core::plugins::{PluginCapability, PluginView};
+pub use shell_core::plugins::{
+    MediaLaunchPhase, MediaLaunchSnapshot, PluginCapability, PluginView,
+};
 
 string_enum!(NewsSource {
     Live,
