@@ -30,7 +30,7 @@ Emby 在独立测试成功而宿主失败的原因是 Playnite 自带 System.Net
 - [启屏设置截图](../artifacts/live-experience-20260907/startup-settings.jpg)；[语言设置截图](../artifacts/live-experience-20260907/language-settings.jpg)。
 - 安装包：`artifacts/ModularShell-0.8.0.pext`，SHA-256：`5F81170979CA6443900750D56CA21E32503681B709DF22FE102F9F60EDFC8763`。
 - 扩展 698 个文件重新核验，散列不一致 0；部署时主题 46 个相对路径校验通过。[最终核验](../artifacts/experience-final-verification.json)、[安装回执](../artifacts/installation-receipt.json)。
-- 本轮最终回退备份：`C:\Users\17290\AppData\Roaming\Playnite\ModularShell-backups\library-20260907-180930-a1d43de2b68d4fdabf3be03f23438d0e`。恢复时先正常退出 Playnite，按安装回执恢复对应扩展与主题；不覆盖用户媒体原文件。
+- 本轮最终回退备份：`%USERPROFILE%\AppData\Roaming\Playnite\ModularShell-backups\library-20260907-180930-a1d43de2b68d4fdabf3be03f23438d0e`。恢复时先正常退出 Playnite，按安装回执恢复对应扩展与主题；不覆盖用户媒体原文件。
 
 ## 保留未验收项
 

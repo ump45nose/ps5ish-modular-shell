@@ -1,0 +1,10 @@
+{
+    "id":  "steamgriddb",
+    "name":  "SteamGridDB 4K 素材",
+    "capabilities":  [
+                         "artwork_4k"
+                     ],
+    "description":  "从 SteamGridDB 拉取 4K 无字 Hero 大图、高清封面与透明 Logo",
+    "requiresApiKey":  true,
+    "version":  "1.0.0"
+}

@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using ModularShell;
 [assembly:System.Runtime.CompilerServices.InternalsVisibleTo("Shell.AutomaticAssetsTests")]
+[assembly:System.Runtime.CompilerServices.InternalsVisibleTo("Shell.Standalone.Tests")]
 
 namespace LocalAssets
 {
@@ -89,10 +90,20 @@ namespace LocalAssets
         }
         /// <summary>当前游戏移至队首，同游戏运行中不会创建重复下载。</summary>
         public void Request(GameItem item,bool force){lock(gate){EnsureAutomatic();if(item!=null){foregroundKey=Key(item);knownItems[foregroundKey]=item;}Enqueue(item,true,force);}}
+        /// <summary>允许所有游戏提供者，排除非游戏导航或影视条目。</summary>
+        internal static bool IsGameProvider(string provider)
+        {
+            if (String.IsNullOrEmpty(provider)) return false;
+            return String.Equals(provider, "playnite", StringComparison.OrdinalIgnoreCase)
+                || String.Equals(provider, "steam", StringComparison.OrdinalIgnoreCase)
+                || String.Equals(provider, "epic", StringComparison.OrdinalIgnoreCase)
+                || String.Equals(provider, "xbox", StringComparison.OrdinalIgnoreCase)
+                || String.Equals(provider, "local", StringComparison.OrdinalIgnoreCase);
+        }
         /// <summary>两个长期后台任务等待队列，不为每次选择创建下载进程。</summary>
         private void Enqueue(GameItem item,bool priority,bool force)
         {
-            if(disposed||!automatic.enabled||item==null||item.Provider!="playnite")return;
+            if(disposed||!automatic.enabled||item==null||!IsGameProvider(item.Provider))return;
             var key=Key(item);var state=State(item);if(active.Contains(key))return;
             if(force)forced.Add(key);
             var existing=pending.FindIndex(i=>Key(i)==key);if(existing>=0){if(priority){pending.RemoveAt(existing);pending.Insert(0,item);Preempt();}return;}
@@ -175,7 +186,7 @@ namespace LocalAssets
         /// <summary>锁定与人工优先，但任何游戏背景或视频都不能绕过质量探测。</summary>
         private PreviewAsset Merge(GameItem item,PreviewAsset legacy)
         {
-            if(item.Provider!="playnite")return legacy;
+            if(!IsGameProvider(item.Provider))return legacy;
             var state=State(item);var files=state.files.Where(Usable).ToList();
             var manualPaths=new[]{item.BackgroundPath}.Concat(legacy==null?new string[0]:new[]{legacy.MusicPath,legacy.VideoPath,legacy.LogoPath}.Concat(legacy.BackgroundPaths??new string[0])).ToArray();
             files=files.Where(f=>f.attribution!="用户本地素材"||manualPaths.Contains(f.path)).ToList();

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>LocalVideo</AssemblyName>
+    <RootNamespace>LocalVideo</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shell.Contracts\Shell.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\plugins\LocalVideo\Native.cs" Link="Native.cs" />
+    <Compile Include="..\..\..\plugins\LocalVideo\LocalVideo.cs" Link="LocalVideo.cs" />
+    <None Include="..\..\..\plugins\LocalVideo\plugin.json" Link="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

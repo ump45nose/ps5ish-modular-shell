@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "SOFALUD",
+  "mainBinaryName": "ModularShell.Console",
+  "identifier": "com.modularshell.console",
+  "build": {
+    "beforeBuildCommand": { "script": "corepack pnpm run build", "cwd": "../ui" },
+    "frontendDist": "../ui/dist"
+  },
+  "app": {
+    "windows": [
+      { "label": "main", "title": "SOFALUD", "url": "index.html", "fullscreen": true, "visible": true },
+      { "label": "overlay", "title": "SOFALUD Overlay", "url": "index.html", "fullscreen": true, "transparent": true, "decorations": false, "alwaysOnTop": true, "skipTaskbar": true, "focus": false, "visible": false }
+    ],
+    "security": { "csp": "default-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' ms-media: http://ms-media.localhost data:; media-src 'self' ms-media: http://ms-media.localhost; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost ms-media: http://ms-media.localhost" }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "resources": {
+      "../target/bundle-resources/runtimes/win-x64/native/SDL2.dll": "runtimes/win-x64/native/SDL2.dll",
+      "../target/bundle-resources/runtimes/win-x64/native/LICENSE.txt": "runtimes/win-x64/native/LICENSE.txt"
+    },
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "windows": { "nsis": { "installMode": "currentUser" }, "webviewInstallMode": { "type": "skip" } }
+  }
+}

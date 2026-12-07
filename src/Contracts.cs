@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 namespace ModularShell
 {
     /// <summary>宿主提供的用户目录上下文；安装目录与用户数据保持分离。</summary>
-    public sealed class ModuleContext { public string UserDataRoot { get; set; } public IPlatformViews PlatformViews { get; set; } public IPageMedia Media { get; set; } public INotificationAudio NotificationAudio {get;set;} }
+    public sealed class ModuleContext { public string UserDataRoot { get; set; } public IPlatformViews PlatformViews { get; set; } public IPageMedia Media { get; set; } public INotificationAudio NotificationAudio {get;set;} public ITrophyDataProvider TrophyProvider { get; set; } }
     /// <summary>通知短音频独立于前台预览；调用方拥有事件过滤，宿主只负责会话。</summary>
     public interface INotificationAudio
     {
@@ -260,5 +260,63 @@ namespace ModularShell
         void Initialize();
         /// <summary>获取首页分区；空集合表示无贡献。</summary>
         IEnumerable<Contribution> GetSections();
+    }
+
+    /// <summary>独立模式游戏会话快照，通知主窗口与快捷面板启停状态。</summary>
+    public sealed class GameSessionState
+    {
+        public GameItem Item { get; set; }
+        public string State { get; set; }
+        public bool Busy { get; set; }
+        public string Message { get; set; }
+    }
+
+    /// <summary>独立游戏源可选后台刷新与变更通知契约。</summary>
+    public interface IGameLibraryRefresh
+    {
+        event Action LibraryChanged;
+        Task RefreshAsync(CancellationToken token);
+    }
+
+    /// <summary>独立游戏源可选会话生命周期事件契约。</summary>
+    public interface IGameSessionEvents
+    {
+        event Action<GameSessionState> SessionChanged;
+    }
+
+    /// <summary>平台无关的单条奖杯展示数据。</summary>
+    public sealed class TrophyItemData
+    {
+        public string ApiName { get; set; }
+        public string Name { get; set; }
+        public string Description { get; set; }
+        public bool Unlocked { get; set; }
+        public bool Hidden { get; set; }
+        public DateTime? UnlockTimeUtc { get; set; }
+        public double? GlobalPercent { get; set; }
+        public string IconUrl { get; set; }
+        public string Tier { get; set; }
+    }
+
+    /// <summary>平台无关的单游戏奖杯汇总数据。</summary>
+    public sealed class TrophyData
+    {
+        public TrophyData() { Items = new TrophyItemData[0]; }
+        public string GameKey { get; set; }
+        public bool Available { get; set; }
+        public bool Platinum { get; set; }
+        public int Unlocked { get; set; }
+        public int Total { get; set; }
+        public int Gold { get; set; }
+        public int Silver { get; set; }
+        public int Bronze { get; set; }
+        public TrophyItemData[] Items { get; set; }
+    }
+
+    /// <summary>独立模式通用奖杯数据提供契约。</summary>
+    public interface ITrophyDataProvider
+    {
+        bool CanProvide(GameItem item);
+        Task<TrophyData> GetTrophiesAsync(GameItem item, bool forceRefresh, CancellationToken token);
     }
 }

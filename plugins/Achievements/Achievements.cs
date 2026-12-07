@@ -16,36 +16,46 @@ namespace AchievementAdapter
     {
         private const string ExtensionId = "e6aad2c9-6e06-4d8d-ac55-ac3b252b5f7b";
         private IPlatformViews bridge;
+        private ITrophyDataProvider trophyProvider;
         private bool disposed;
         private ModuleContext context;private UnlockAudio audio;
-        public string Title { get { return "奖杯（PA）"; } }
-        public string Diagnostic { get { return "PA 提供奖杯与唯一通知窗口；"+(audio==null?"解锁音效尚未初始化":audio.Diagnostic); } }
+        public string Title { get { return trophyProvider != null ? "奖杯" : "奖杯（PA）"; } }
+        public string Diagnostic { get { return trophyProvider != null ? "独立模式奖杯提供者已连接" : "PA 提供奖杯与唯一通知窗口；"+(audio==null?"解锁音效尚未初始化":audio.Diagnostic); } }
 
-        /// <summary>记录宿主平台桥；后台初始化不创建 WPF 或读取用户库。</summary>
-        public void Configure(ModuleContext context) { this.context=context;bridge = context == null ? null : context.PlatformViews; }
+        /// <summary>记录宿主平台桥与独立奖杯提供者；后台初始化不创建 WPF 或读取用户库。</summary>
+        public void Configure(ModuleContext context) { this.context=context;bridge = context == null ? null : context.PlatformViews; trophyProvider = context == null ? null : context.TrophyProvider; }
         /// <summary>所有平台调用延迟到 UI 线程的实际页面请求。</summary>
         public void Initialize() { try{audio=new UnlockAudio(context);}catch{audio=null;} }
         /// <summary>不以未连接的占位数据填充首页。</summary>
         public IEnumerable<Contribution> GetSections() { yield break; }
-        /// <summary>仅为当前 Playnite 命名空间和已安装 PA 提供入口。</summary>
+        /// <summary>优先检查独立奖杯提供者；否则仅为当前 Playnite 命名空间和已安装 PA 提供入口。</summary>
         public bool CanDisplay(GameItem item)
         {
+            if (disposed || item == null) return false;
+            if (trophyProvider != null && trophyProvider.CanProvide(item)) return true;
             Guid id;
-            return !disposed && bridge != null && item != null && item.Provider == "playnite" && item.SourceInstance == "local"
+            return bridge != null && item.Provider == "playnite" && item.SourceInstance == "local"
                 && Guid.TryParse(item.ItemId, out id) && bridge.HasExtension(ExtensionId);
         }
 
-        /// <summary>首页摘要使用 PA 公开统计和进度控件，切换时由宿主移除旧上下文。</summary>
+        private bool UsesStandaloneProvider(GameItem item)
+        {
+            return !disposed && item != null && trophyProvider != null && trophyProvider.CanProvide(item);
+        }
+
+        /// <summary>首页摘要在独立模式消费 ITrophyDataProvider，在 Playnite 模式使用 PA 公开控件。</summary>
         public object CreateSummary(GameItem item)
         {
             if(!CanDisplay(item))return null;
+            if(UsesStandaloneProvider(item))return new TrophySummary(trophyProvider,item);
             return new TrophySummary(RequireView("AchievementProgressBar",item),item.ItemId);
         }
 
-        /// <summary>默认只展示已解锁项防剧透；完整列表由用户明确展开，数据仍由 PA 提供。</summary>
+        /// <summary>默认只展示已解锁项防剧透；完整列表由用户明确展开。</summary>
         public object CreateView(GameItem item)
         {
             if (!CanDisplay(item)) return null;
+            if (UsesStandaloneProvider(item)) return new TrophyDetails(trophyProvider, item);
             return new TrophyDetails(RequireView("AchievementProgressBar",item),item.ItemId);
         }
 
@@ -57,7 +67,7 @@ namespace AchievementAdapter
             return view;
         }
         /// <summary>模块没有额外通知订阅；移除模块不改变 PA 原有状态。</summary>
-        public void Dispose() { disposed = true; if(audio!=null)audio.Dispose();audio=null;bridge = null; }
+        public void Dispose() { disposed = true; if(audio!=null)audio.Dispose();audio=null;bridge = null; trophyProvider = null; }
     }
     /// <summary>只将提供者公开统计转换为完成率，未就绪或异常统计不输出虚构百分比。</summary>
     public sealed class CompletionText : IMultiValueConverter

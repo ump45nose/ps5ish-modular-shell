@@ -25,6 +25,7 @@ namespace ModularShell.PlayniteIntegration
             return (message==0x100||message==0x101) && flags==IntPtr.Zero && key.ToInt64()>=0x25 && key.ToInt64()<=0x28;
         }
 
+#if !STANDALONE
         /// <summary>把 SDK 的跨设备按键语义转换成共用状态机输入。</summary>
         public static ushort MapSdk(Playnite.SDK.Events.ControllerInput input)
         {
@@ -48,6 +49,7 @@ namespace ModularShell.PlayniteIntegration
                 default: return 0;
             }
         }
+#endif
 
         /// <summary>轮询首个已连接手柄；按下边沿触发动作，方向长按有限速重复。</summary>
         public void Poll()

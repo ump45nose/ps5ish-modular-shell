@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>LocalAssets</AssemblyName>
+    <RootNamespace>LocalAssets</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Win32.Registry" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shell.Contracts\Shell.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\plugins\LocalAssets\LocalAssets.cs" Link="LocalAssets.cs" />
+    <Compile Include="..\..\..\plugins\LocalAssets\AutomaticAssets.cs" Link="AutomaticAssets.cs" />
+    <Compile Include="..\..\..\plugins\LocalAssets\MediaFiles.cs" Link="MediaFiles.cs" />
+    <Compile Include="..\..\..\plugins\LocalAssets\SteamAssets.cs" Link="SteamAssets.cs" />
+    <None Include="..\..\..\plugins\LocalAssets\plugin.json" Link="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

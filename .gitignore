@@ -2,3 +2,6 @@ artifacts/
 *.user
 references/
 __pycache__/
+bin/
+obj/
+.spec/

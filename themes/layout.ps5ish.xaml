@@ -37,7 +37,7 @@
       <ListBox.ItemTemplate><DataTemplate>
         <StackPanel Width="{DynamicResource TileSize}">
           <Border x:Name="CoverFrame" Height="{DynamicResource TileSize}" Width="{DynamicResource TileSize}" CornerRadius="{DynamicResource TileRadius}" BorderThickness="0" Padding="0" BorderBrush="Transparent" Background="#28202731" ClipToBounds="True">
-            <Grid><TextBlock x:Name="FallbackTitle" Text="{Binding Title}" Foreground="White" FontSize="13" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="8" VerticalAlignment="Center" MaxHeight="58"/>
+            <Grid><TextBlock x:Name="FallbackTitle" Text="{Binding Title}" Foreground="White" FontSize="11" LineHeight="14" TextAlignment="Center" TextWrapping="WrapWithOverflow" TextTrimming="CharacterEllipsis" Margin="5,6" VerticalAlignment="Center" MaxHeight="56"/>
               <Rectangle RadiusX="{DynamicResource TileImageRadius}" RadiusY="{DynamicResource TileImageRadius}"><Rectangle.Fill><ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill"/></Rectangle.Fill></Rectangle>
               <StackPanel x:Name="LibraryGlyph" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center"><Path Fill="White" Width="34" Height="34" Stretch="Uniform" Data="{DynamicResource LibraryIconGeometry}"/></StackPanel>
             </Grid>

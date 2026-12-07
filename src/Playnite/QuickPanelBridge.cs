@@ -40,7 +40,11 @@ namespace ModularShell.PlayniteIntegration
                 string name="ModularShell.Panel."+Guid.NewGuid().ToString("N");
                 var security=new PipeSecurity();security.SetAccessRuleProtection(true,false);
                 security.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User,PipeAccessRights.FullControl,AccessControlType.Allow));
+#if NET8_0_OR_GREATER
+                pipe=NamedPipeServerStreamAcl.Create(name,PipeDirection.InOut,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous,4096,4096,security);
+#else
                 pipe=new NamedPipeServerStream(name,PipeDirection.InOut,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous,4096,4096,security);
+#endif
                 try { process=Process.Start(new ProcessStartInfo(Path.Combine(packageRoot,"Shell.QuickPanel.exe")){
                     Arguments="--pipe "+name+" --parent "+Process.GetCurrentProcess().Id+" --data \""+Path.Combine(dataRoot,".")+"\"",UseShellExecute=false,CreateNoWindow=true }); }
                 catch{pipe.Dispose();pipe=null;throw;}

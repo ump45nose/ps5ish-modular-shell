@@ -1,0 +1,36 @@
+{
+  "identifier": "overlay",
+  "description": "Local overlay window permissions",
+  "windows": [
+    "overlay"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-get-app-snapshot",
+    "allow-presentation-set-mode",
+    "allow-presentation-dismiss-celebration",
+    "allow-navigation-open-screen",
+    "allow-window-suspend-ack",
+    "allow-window-ready-ack",
+    "allow-session-focus-game",
+    "allow-session-close-game",
+    "allow-session-open-platform-overlay",
+    "allow-gamepad-test-rumble",
+    "allow-settings-update",
+    "allow-notes-get",
+    "allow-notes-save",
+    "allow-power-action",
+    "allow-system-open-os-settings",
+    "allow-trophies-get-game",
+    "allow-trophies-refresh",
+    "allow-notifications-list",
+    "allow-notifications-mark-read",
+    "allow-downloads-get-snapshot",
+    "allow-audio-list-devices",
+    "allow-audio-set-output",
+    "allow-audio-set-volume",
+    "allow-perf-set-level",
+    "allow-captures-take-screenshot"
+  ]
+}

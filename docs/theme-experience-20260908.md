@@ -44,7 +44,7 @@
 
 部署校验扩展 700 个文件、全屏主题 46 个文件；最终再次逐项核验扩展 700 个文件，无不匹配。见 [安装回执](../artifacts/installation-receipt.json)、[最终校验](../artifacts/theme-final-verification-20260908.json) 与 [部署日志](../artifacts/deploy-theme-20260908.log)。
 
-恢复备份位于 `C:\Users\17290\AppData\Roaming\Playnite\ModularShell-backups\library-20260908-210423-33d579782d8d47698e5fa701c8857d79`。恢复前正常退出 Playnite，按安装回执的目标位置恢复对应扩展及主题备份，再正常重启；不要把备份外层目录嵌套复制进扩展。保留本轮包和回执以便重装。
+恢复备份位于 `%USERPROFILE%\AppData\Roaming\Playnite\ModularShell-backups\library-20260908-210423-33d579782d8d47698e5fa701c8857d79`。恢复前正常退出 Playnite，按安装回执的目标位置恢复对应扩展及主题备份，再正常重启；不要把备份外层目录嵌套复制进扩展。保留本轮包和回执以便重装。
 
 ## 未通过或未覆盖
 

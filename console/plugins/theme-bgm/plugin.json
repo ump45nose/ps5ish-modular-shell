@@ -1,0 +1,10 @@
+{
+    "id":  "theme-bgm",
+    "name":  "游戏主旋律 BGM",
+    "capabilities":  [
+                         "theme_bgm"
+                     ],
+    "description":  "使用 yt-dlp 搜索并下载游戏主题曲",
+    "requiresApiKey":  false,
+    "version":  "1.0.0"
+}

@@ -13,7 +13,15 @@ namespace EmbyBrowser
     /// <summary>直接承载 Emby Web；只增加本地输入桥，不重写服务端页面、登录与播放协议。</summary>
     public sealed class WebLibrary : Grid, IPageInput, IPageExit, IPageActivity
     {
-        public const string ServerUrl = "https://emby_strm-home.172906573.xyz:28443/";
+        private readonly string serverUrl;
+        private static string ServerFile(string root) { return Path.Combine(root, "emby", "web-server.txt"); }
+        private static string NormalizeServer(string value) {
+            Uri uri;
+            if (String.IsNullOrWhiteSpace(value)) return "";
+            if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out uri) || uri.Scheme != Uri.UriSchemeHttps || !String.IsNullOrEmpty(uri.UserInfo) || !String.IsNullOrEmpty(uri.Query) || !String.IsNullOrEmpty(uri.Fragment)) throw new ArgumentException("请输入有效的 HTTPS 服务器地址");
+            return uri.AbsoluteUri.TrimEnd('/') + "/";
+        }
+        private static string ReadServer(string root) { try { string path=ServerFile(root); return File.Exists(path) ? NormalizeServer(File.ReadAllText(path)) : ""; } catch { return ""; } }
         private readonly WebView2 browser;
         private readonly TextBlock message;
         private readonly string root;
@@ -32,12 +40,16 @@ namespace EmbyBrowser
             var panel = new StackPanel { Margin = new Thickness(28) };
             var enabled = new CheckBox { Content = "启用 Emby 网页入口", IsChecked = IsEnabled(userDataRoot), Margin = new Thickness(0,0,0,24) };
             panel.Children.Add(enabled);
-            panel.Children.Add(new TextBlock { Text = ServerUrl + "\n\n进入影视 → Emby，在网页中登录。\n会话保存在本机，下次进入继续使用。\n\n方向键：移动焦点\n×：确认 / 文字输入\n○：关闭键盘 / 网页后退\n□：暂停或继续视频\nOptions / F10：返回影视入口", TextWrapping = TextWrapping.Wrap });
+            panel.Children.Add(new TextBlock { Text = "Emby 服务器 HTTPS 地址" });
+            var server = new TextBox { Text = ReadServer(userDataRoot), Margin = new Thickness(0,8,0,16) }; panel.Children.Add(server);
+            panel.Children.Add(new TextBlock { Text = "进入影视 → Emby，在网页中登录。\n会话保存在本机，下次进入继续使用。\n\n方向键：移动焦点\n×：确认 / 文字输入\n○：关闭键盘 / 网页后退\n□：暂停或继续视频\nOptions / F10：返回影视入口", TextWrapping = TextWrapping.Wrap });
             var save = new Button { Content = "保存", Margin = new Thickness(0,24,0,12), Padding = new Thickness(14) }; panel.Children.Add(save);
             var status = new TextBlock { TextWrapping = TextWrapping.Wrap }; panel.Children.Add(status);
             save.Click += (s,e) => {
                 try {
+                    string url=NormalizeServer(server.Text);
                     string path=Path.Combine(userDataRoot,"emby","web-disabled"); Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    File.WriteAllText(ServerFile(userDataRoot), url);
                     if (enabled.IsChecked == true) { if(File.Exists(path))File.Delete(path); } else File.WriteAllText(path,"");
                     status.Text="已保存，关闭设置后生效。";
                 } catch { status.Text="未能保存，原设置保留。"; }
@@ -55,7 +67,7 @@ namespace EmbyBrowser
         /// <summary>浏览器使用独立用户数据目录；网页会话与原 REST 令牌互不转换。</summary>
         public WebLibrary(string userDataRoot)
         {
-            root = userDataRoot;
+            root = userDataRoot; serverUrl = ReadServer(root);
             Background = new SolidColorBrush(Color.FromRgb(12,16,23));
             message = new TextBlock { Text = "正在打开 Emby…\nOptions / F10 返回影视", Foreground = Brushes.White, FontSize = 24, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center };
             Children.Add(message);
@@ -71,6 +83,7 @@ namespace EmbyBrowser
         private async void InitializeBrowser()
         {
             if (started || disposed) return; started = true;
+            if (String.IsNullOrEmpty(serverUrl)) { message.Text = "请先在 Emby 设置中填写 HTTPS 服务器地址。\nOptions / F10 返回影视"; return; }
             try {
                 string package = Path.GetDirectoryName(typeof(WebLibrary).Assembly.Location);
                 if (!loaderConfigured) {
@@ -89,6 +102,7 @@ namespace EmbyBrowser
                 // 本地桥统一消费 SDK 与浏览器 Gamepad，避免 WebView 原生焦点使 Playnite 停发事件。
                 string script;
                 using (var reader = new StreamReader(typeof(WebLibrary).Assembly.GetManifestResourceStream("Controller.js"))) script = reader.ReadToEnd();
+                script = script.Replace("__SHELL_ORIGIN__", new Uri(serverUrl).GetLeftPart(UriPartial.Authority));
                 await browser.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(script);
                 if (disposed) return;
                 browser.CoreWebView2.WebMessageReceived += (s,e) => {
@@ -103,14 +117,14 @@ namespace EmbyBrowser
                     if (e.IsSuccess) browser.Focus();
                     message.Text = e.IsSuccess ? "" : "Emby 网页加载失败：" + e.WebErrorStatus + "\n按 × 重试 · Options / F10 返回影视";
                 };
-                browser.CoreWebView2.Navigate(ServerUrl);
+                browser.CoreWebView2.Navigate(serverUrl);
             } catch { if (!disposed) message.Text = "浏览器初始化失败，请检查 WebView2 Runtime。\nOptions / F10 返回影视"; }
         }
 
         /// <summary>顶层页面只留在给定服务源内，跨站跳转不会继承本地输入桥。</summary>
-        private static bool Allowed(string value)
+        private bool Allowed(string value)
         {
-            Uri uri; return Uri.TryCreate(value,UriKind.Absolute,out uri) && uri.Scheme == "https" && uri.Authority == new Uri(ServerUrl).Authority;
+            Uri uri; return Uri.TryCreate(value,UriKind.Absolute,out uri) && uri.Scheme == "https" && uri.Authority == new Uri(serverUrl).Authority;
         }
 
         /// <summary>有限动作经脚本操作页面；退出由宿主处理，失败页确认可以重试导航。</summary>
@@ -119,7 +133,7 @@ namespace EmbyBrowser
             if (action == "settings") return false;
             if (disposed) return false;
             if (browser.CoreWebView2 == null) return action != "back";
-            if (browser.Visibility != Visibility.Visible) { if (action == "accept") browser.CoreWebView2.Navigate(ServerUrl); return action != "back"; }
+            if (browser.Visibility != Visibility.Visible) { if (action == "accept") browser.CoreWebView2.Navigate(serverUrl); return action != "back"; }
             if (action == "left" || action == "right" || action == "up" || action == "down" || action == "accept" || action == "back" || action == "previousPage" || action == "nextPage" || action == "trailer") SendInput(action);
             return true;
         }

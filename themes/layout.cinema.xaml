@@ -21,7 +21,7 @@
       </ListBox.ItemContainerStyle>
       <ListBox.ItemTemplate><DataTemplate>
         <Border Width="{DynamicResource CardWidth}" CornerRadius="8" Background="{DynamicResource Card}" ClipToBounds="True">
-          <Grid><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text}" FontSize="20" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="14" VerticalAlignment="Center" MaxHeight="115"/><Image Source="{Binding Cover}" Stretch="UniformToFill"/><Border Background="#AA08101D" VerticalAlignment="Bottom"><TextBlock Text="{Binding Title}" Foreground="White" TextTrimming="CharacterEllipsis" FontSize="12" Margin="10,6"/></Border></Grid>
+          <Grid><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text}" FontSize="18" TextAlignment="Center" TextWrapping="WrapWithOverflow" TextTrimming="CharacterEllipsis" Margin="14" VerticalAlignment="Center" MaxHeight="115"/><Image Source="{Binding Cover}" Stretch="UniformToFill"/><Border Background="#AA08101D" VerticalAlignment="Bottom"><TextBlock Text="{Binding Title}" Foreground="White" TextTrimming="CharacterEllipsis" FontSize="12" Margin="10,6"/></Border></Grid>
         </Border>
       </DataTemplate></ListBox.ItemTemplate>
     </ListBox>

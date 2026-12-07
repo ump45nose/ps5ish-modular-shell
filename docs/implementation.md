@@ -147,14 +147,14 @@ build.ps1 串行构建通过，105 项自动断言及 4 项控件/离屏冒烟�
 - 新增 `.pext` 白名单打包、首次安装及基于 SHA-256 安装记录的回退脚本。包内不包含 SDK、测试程序或上游资产。
 - 串行构建通过：原 8 项回归 + 7 项真实 SDK 模型/引用测试 + 空库与 500 条目控件离屏冒烟，均成功。
 - 检查两张 WPF 图后修正列表长标题溢出，改为省略显示与详情完整标题；复渲染通过。
-- 已安装至 `C:\Users\17290\AppData\Roaming\Playnite\Extensions\ModularShell_f13fdbe6-52ba-4198-8bea-457be1a609cf`；三份宿主 DLL 哈希校验通过，Playnite config.json 哈希未变化。
+- 已安装至 `%USERPROFILE%\AppData\Roaming\Playnite\Extensions\ModularShell_f13fdbe6-52ba-4198-8bea-457be1a609cf`；三份宿主 DLL 哈希校验通过，Playnite config.json 哈希未变化。
 - Playnite 进程运行中，未重启。当前不能宣称菜单已经在真实进程出现，更不能宣称真实游戏启动或手柄通过。
 
 当前接续点：Playnite 下次正常启动后做 B5；不依赖该步骤的工作可继续进行 B6 布局拆分与 M0-C 的后端契约。仍需真实媒体素材、可靠视频首帧和目标电视/手柄验收，不能以模拟状态替代。
 
 ### 第一轮：M0-A 历史证据
 
-本机位置：`C:\Users\17290\AppData\Local\Playnite`；SDK 文件版本 `6.16.0.0`；程序配置声明 `.NETFramework,Version=v4.6.2`。尚未确认 Playnite 产品版本，不能据此宣称完成某个主版本兼容验证。系统具备 Framework 4.8 编译器，`dotnet --list-sdks` 未返回已安装 SDK。
+本机位置：`%USERPROFILE%\AppData\Local\Playnite`；SDK 文件版本 `6.16.0.0`；程序配置声明 `.NETFramework,Version=v4.6.2`。尚未确认 Playnite 产品版本，不能据此宣称完成某个主版本兼容验证。系统具备 Framework 4.8 编译器，`dotnet --list-sdks` 未返回已安装 SDK。
 
 `build.ps1` 串行编译成功，8 项自动回归通过：
 
@@ -202,7 +202,7 @@ build.ps1 串行构建通过，105 项自动断言及 4 项控件/离屏冒烟�
 0.5.0 最终安装记录：351 个文件与 receipt 数量及 SHA-256 全部一致；包 SHA-256 为 F65645277DE36595BF731E0B3FF8628E6CB87C40F86128DADDF38F474ECC9C0F。更新前备份 artifacts/backups/20260906-092427-b51689a2cdce44b5b87b216d3d1d3efe。另验证 build.ps1 -PluginOnly 成功、宿主无需重编译；随后 45 项 WPF 回归通过并重新打包。未重启 Playnite。
 0.6.0 安装完成：354 个文件与 receipt 数量及 SHA-256 全量一致。安装包 SHA-256：7D40F36B17DB5FD9CA850292B87D349C6542051219EA5C5D16E4ACA599AD8B47。旧版本备份 artifacts/backups/20260906-095108-e3cc0850c1bb48e2912d4fc654179702；未重启 Playnite。最终构建日志共 102 条 PASS，其中 98 项自动断言、4 项控件/离屏冒烟；另有真实 Emby 只读 8 条 PASS。
 
-0.7.0 最终安装：369 个文件与安装记录 SHA-256 全量一致；包 SHA-256：F4FC9D3405D717E3B49A25D825BA1126F0F707BC39BF3611E6E620D717744FC0。旧安装备份：P:\WorkSpace\ps5ish-modular-shell\artifacts\backups\20260906-105739-46259b22a99b431e996c8a1b54370a47。配置快照：P:\WorkSpace\ps5ish-modular-shell\artifacts\backups\config-before-0.7.0-fc9d4c8b2f6b486e96fc700d9a7526e2。Playnite 主配置与四类用户配置哈希保持不变；未重启 Playnite。验证文件 artifacts/installation-verification-0.7.0.json。
+0.7.0 最终安装：369 个文件与安装记录 SHA-256 全量一致；包 SHA-256：F4FC9D3405D717E3B49A25D825BA1126F0F707BC39BF3611E6E620D717744FC0。旧安装备份：<project>\artifacts\backups\20260906-105739-46259b22a99b431e996c8a1b54370a47。配置快照：<project>\artifacts\backups\config-before-0.7.0-fc9d4c8b2f6b486e96fc700d9a7526e2。Playnite 主配置与四类用户配置哈希保持不变；未重启 Playnite。验证文件 artifacts/installation-verification-0.7.0.json。
 
 # 2026-09-07 PS5 样式打磨补充
 

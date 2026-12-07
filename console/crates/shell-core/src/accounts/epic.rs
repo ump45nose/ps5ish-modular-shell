@@ -1,0 +1,178 @@
+use super::platform_json::*;
+use crate::{trophies::TrophyItem, CoreError};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct EpicTokenResponse {
+    pub access_token: String,
+    pub refresh_token: Option<String>,
+    pub expires_in: u64,
+    pub account_id: String,
+    pub display_name: Option<String>,
+}
+impl std::fmt::Debug for EpicTokenResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("EpicTokenResponse { credentials: [redacted] }")
+    }
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EpicOwnedGame {
+    pub app_name: String,
+    pub namespace: String,
+    pub catalog_item_id: String,
+    pub name: String,
+    pub cover_url: Option<String>,
+}
+pub fn parse_epic_redirect_code(bytes: &[u8]) -> Result<String, CoreError> {
+    let input = text(bytes)?.trim();
+    if let Ok(v) = serde_json::from_str(input) {
+        return string(&v, "authorizationCode");
+    }
+    if input.starts_with("https://")
+        || input.starts_with("http://")
+        || input.starts_with(['?', '#'])
+    {
+        let p = parameters(bytes)?;
+        return p
+            .get("authorizationCode")
+            .or(p.get("code"))
+            .cloned()
+            .ok_or_else(corrupt);
+    }
+    // The redirect page can render the same JSON in a pre/script element.
+    let suffix = input
+        .split_once("\"authorizationCode\"")
+        .ok_or_else(corrupt)?
+        .1
+        .trim_start()
+        .strip_prefix(':')
+        .ok_or_else(corrupt)?
+        .trim_start();
+    let code = serde_json::Deserializer::from_str(suffix)
+        .into_iter::<String>()
+        .next()
+        .ok_or_else(corrupt)?
+        .map_err(|_| corrupt())?;
+    string(
+        &serde_json::json!({"authorizationCode":code}),
+        "authorizationCode",
+    )
+}
+pub fn parse_epic_token_response(bytes: &[u8]) -> Result<EpicTokenResponse, CoreError> {
+    let v = json(bytes)?;
+    Ok(EpicTokenResponse {
+        access_token: string(&v, "access_token")?,
+        refresh_token: optional(&v, "refresh_token")?,
+        expires_in: v["expires_in"]
+            .as_u64()
+            .filter(|n| *n > 0)
+            .ok_or_else(corrupt)?,
+        account_id: id(&v, "account_id")?,
+        display_name: optional(&v, "displayName")?,
+    })
+}
+pub fn parse_epic_library_items(bytes: &[u8]) -> Result<Vec<EpicOwnedGame>, CoreError> {
+    let v = json(bytes)?;
+    let rows = if let Some(a) = v.as_array() {
+        if a.len() > 100_000 {
+            return Err(corrupt());
+        }
+        a
+    } else {
+        array(&v, "records")?
+    };
+    let mut out = std::collections::BTreeMap::new();
+    for item in rows {
+        let non_game = item
+            .get("categories")
+            .and_then(|v| v.as_array())
+            .is_some_and(|a| {
+                !a.iter().any(|c| {
+                    c.get("path")
+                        .and_then(|v| v.as_str())
+                        .is_some_and(|p| p == "games" || p.starts_with("games/"))
+                })
+            })
+            || item
+                .get("itemType")
+                .and_then(|v| v.as_str())
+                .is_some_and(|s| {
+                    !["game", "base_game", "application"].contains(&s.to_ascii_lowercase().as_str())
+                })
+            || item.get("mainGameItem").is_some_and(|v| !v.is_null());
+        if non_game {
+            continue;
+        }
+        let app_name = id(item, "appName")?;
+        let namespace = id(item, "namespace")?;
+        let game = EpicOwnedGame {
+            name: optional(item, "title")?
+                .or(optional(item, "name")?)
+                .unwrap_or_else(|| app_name.clone()),
+            app_name: app_name.clone(),
+            namespace: namespace.clone(),
+            catalog_item_id: id(item, "catalogItemId")?,
+            cover_url: optional(item, "coverUrl")?,
+        };
+        out.entry((namespace, app_name)).or_insert(game);
+    }
+    Ok(out.into_values().collect())
+}
+/// EOS definitions and player unlock state are joined by achievementId by the adapter.
+pub fn parse_epic_achievements(bytes: &[u8]) -> Result<Vec<TrophyItem>, CoreError> {
+    let v = json(bytes)?;
+    unique(
+        array(&v, "achievements")?
+            .iter()
+            .map(|a| {
+                let unlocked_at = timestamp(a.get("unlockTime"))?;
+                let unlocked = a
+                    .get("unlocked")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(unlocked_at.is_some());
+                let percent = rarity(a.get("rarity"))?;
+                let score = a
+                    .get("xp")
+                    .and_then(number)
+                    .filter(|n| *n >= 0.0)
+                    .unwrap_or(0.0) as u64;
+                Ok(TrophyItem {
+                    api_name: id(a, "achievementId")?,
+                    name: optional(
+                        a,
+                        if unlocked {
+                            "unlockedDisplayName"
+                        } else {
+                            "lockedDisplayName"
+                        },
+                    )?
+                    .or(optional(a, "name")?)
+                    .ok_or_else(corrupt)?,
+                    description: optional(
+                        a,
+                        if unlocked {
+                            "unlockedDescription"
+                        } else {
+                            "lockedDescription"
+                        },
+                    )?
+                    .or(optional(a, "description")?)
+                    .unwrap_or_default(),
+                    tier: tier(percent, score, 100, 50),
+                    hidden: a.get("isHidden").and_then(|v| v.as_bool()).unwrap_or(false),
+                    unlocked,
+                    unlocked_at: unlocked.then_some(unlocked_at).flatten(),
+                    global_percent: percent,
+                    icon_url: optional(
+                        a,
+                        if unlocked {
+                            "unlockedIconURL"
+                        } else {
+                            "lockedIconURL"
+                        },
+                    )?,
+                })
+            })
+            .collect::<Result<_, CoreError>>()?,
+    )
+}

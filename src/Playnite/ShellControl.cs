@@ -12,13 +12,19 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+#if !STANDALONE
 using Playnite.SDK.Controls;
 using Playnite.SDK.Models;
+#endif
 
 namespace ModularShell.PlayniteIntegration
 {
     /// <summary>把通用内容和命令连接到已校验的主题槽位。</summary>
+#if STANDALONE
+    public sealed partial class ShellControl : System.Windows.Controls.UserControl, IPageMedia
+#else
     public sealed partial class ShellControl : PluginUserControl, IPageMedia
+#endif
     {
         private readonly IGameSource source;
         private readonly string packageRoot;
@@ -50,8 +56,19 @@ namespace ModularShell.PlayniteIntegration
         private ShellSettings settings;
         private readonly ControllerInput controllerInput = new ControllerInput();
         private readonly DispatcherTimer controllerTimer;
+#if STANDALONE
+        private readonly bool forceSafeMode;
+        private bool externalInputActive;
+        private bool externalGamepadOwned;
+        private ushort externalButtons;
+        private ITrophyDataProvider trophyProvider;
+        private IGameLibraryRefresh refreshableSource;
+        public event Action<GameItem> SelectionChanged;
+        public GameItem SelectedItem { get { var card = games.SelectedItem as GameCard; return card == null || card.IsLibraryEntry ? null : card.Item; } }
+#else
         private bool sdkInputActive;
         private readonly HashSet<Playnite.SDK.Events.ControllerInput> sdkPressed = new HashSet<Playnite.SDK.Events.ControllerInput>();
+#endif
         private IList<GameCard> allCards;
         private bool showAll;
         private readonly NavigationPreference navigation;
@@ -66,6 +83,15 @@ namespace ModularShell.PlayniteIntegration
         public string ThemeDiagnostic { get; private set; }
 
         /// <summary>组合可信主题，再绑定稳定槽位；安全模式跳过外部包。</summary>
+#if STANDALONE
+        public ShellControl(IGameSource source, string packageRoot, string dataRoot, bool safeMode = false)
+        {
+            this.source = source; this.packageRoot = packageRoot; this.dataRoot = dataRoot; this.forceSafeMode = safeMode;
+            Focusable = true; settings = ShellSettings.Load(dataRoot);
+            navigation = NavigationPreference.Load(dataRoot); showAll = navigation.showAll;
+            FontFamily = new FontFamily("Microsoft YaHei UI");
+            bool safe = forceSafeMode || File.Exists(Path.Combine(dataRoot, "safe-mode"));
+#else
         public ShellControl(IGameSource source, string packageRoot, string dataRoot)
         {
             this.source = source; this.packageRoot = packageRoot; this.dataRoot = dataRoot;
@@ -73,6 +99,7 @@ namespace ModularShell.PlayniteIntegration
             navigation = NavigationPreference.Load(dataRoot); showAll = navigation.showAll;
             FontFamily = new FontFamily("Microsoft YaHei UI");
             bool safe = File.Exists(Path.Combine(dataRoot, "safe-mode"));
+#endif
             string diagnostic;
             layout = ThemeComposer.Load(packageRoot, safe, ThemeComposer.ReadLayoutPreference(dataRoot), out diagnostic); ThemeDiagnostic = diagnostic;
             // 以 16:9 逻辑画布等比缩放，4K 和不同 DPI 下保留安全边距。
@@ -104,7 +131,11 @@ namespace ModularShell.PlayniteIntegration
             frameTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
             frameTimer.Tick += (s, e) => RenderVideo();
             controllerTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+#if STANDALONE
+            controllerTimer.Tick += (s, e) => { if (externalGamepadOwned) return; if (externalInputActive) controllerInput.Process(externalButtons, DateTime.UtcNow); else controllerInput.Poll(); };
+#else
             controllerTimer.Tick += (s, e) => { if (sdkInputActive) controllerInput.Process(SdkButtons(), DateTime.UtcNow); else controllerInput.Poll(); };
+#endif
             controllerInput.Action += HandleController;
             sections = (StackPanel)layout.FindName("Sections");
             var toggle = (Button)layout.FindName("Palette");
@@ -231,20 +262,39 @@ namespace ModularShell.PlayniteIntegration
             try
             {
                 var items = source.Read().Select(g => new GameCard(g, lifetime.Token)).ToList();
+#if STANDALONE
+                try{
+                    Directory.CreateDirectory(dataRoot);
+                    using(var snapshot=File.Create(Path.Combine(dataRoot,"game-catalog.json")))
+                        new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(List<GameItem>)).WriteObject(snapshot,items.Select(c=>c.Item).ToList());
+                }catch{}
+                var refresh = source as IGameLibraryRefresh;
+                if (refresh != null && !ReferenceEquals(refreshableSource, refresh))
+                {
+                    if (refreshableSource != null) refreshableSource.LibraryChanged -= OnSourceLibraryChanged;
+                    refreshableSource = refresh;
+                    refreshableSource.LibraryChanged += OnSourceLibraryChanged;
+                }
+#else
                 // 仅在本机用户目录输出 SDK 快照，供素材关联和验收使用，不读取私有数据库。
                 if(source is PlayniteSource)try{
                     Directory.CreateDirectory(dataRoot);
                     using(var snapshot=File.Create(Path.Combine(dataRoot,"game-catalog.json")))
                         new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(List<GameItem>)).WriteObject(snapshot,items.Select(c=>c.Item).ToList());
                 }catch{}
+#endif
                 if (selectedId == null)
                 {
                     var previous = items.FirstOrDefault(c => c.Item.ItemId == navigation.itemId && c.Item.Provider == navigation.provider && c.Item.SourceInstance == navigation.sourceInstance);
                     if (previous != null) selectedId = previous.Item.ItemId;
                 }
                 allCards = items; ShowLibrary(showAll);
+#if !STANDALONE
                 if (GameContext != null) GameContextChanged(null, GameContext);
                 status.Text = items.Count == 0 ? "游戏库为空，请先在 Playnite 导入游戏。" : "← → 选择    Enter 开始    Tab 切换操作";
+#else
+                status.Text = items.Count == 0 ? "游戏库为空，请扫描本机游戏或配置平台来源。" : "← → 选择    Enter 开始    Tab 切换操作";
+#endif
                 modules = new ModuleLoader();
                 var currentModules = modules;
                 assets = null;
@@ -254,7 +304,11 @@ namespace ModularShell.PlayniteIntegration
                 AttachInputWindow();
                 UpdateInputPolling();
                 ShowSelection();
+#if STANDALONE
+                await currentModules.LoadAsync(Path.Combine(packageRoot, "plugins"), forceSafeMode || File.Exists(Path.Combine(dataRoot, "safe-mode")), lifetime.Token, 2000, new ModuleContext { UserDataRoot = dataRoot, PlatformViews = source as IPlatformViews, Media = this, NotificationAudio=this, TrophyProvider = trophyProvider });
+#else
                 await currentModules.LoadAsync(Path.Combine(packageRoot, "plugins"), File.Exists(Path.Combine(dataRoot, "safe-mode")), lifetime.Token, 2000, new ModuleContext { UserDataRoot = dataRoot, PlatformViews = source as IPlatformViews, Media = this, NotificationAudio=this });
+#endif
                 if (!loaded || !ReferenceEquals(currentModules, modules)) return;
                 status.Text="× 详情    ○ 返回    L1 / R1 页面    Options 操作菜单";
                 assets = modules.GetCapability<IAssetProvider>();
@@ -285,6 +339,10 @@ namespace ModularShell.PlayniteIntegration
             selection = new CancellationTokenSource(); var token = selection.Token;
             var card = games.SelectedItem as GameCard; var item = card == null ? null : card.Item;
             selectedId = item == null ? null : item.ItemId;
+#if STANDALONE
+            var selectionChanged = SelectionChanged;
+            if (selectionChanged != null) selectionChanged(card != null && card.IsLibraryEntry ? null : item);
+#endif
             if(libraryReady && item!=null)AnimateSelection();
             title.Text = item == null ? "欢迎回到游戏库" : item.Title;
             ThemePacks.RevealContent(title,layout,settings.reducedMotion);
@@ -310,7 +368,11 @@ namespace ModularShell.PlayniteIntegration
             if(card.IsLibraryEntry){ShowLibrary(true);return;}
             if(card.Item.IsInstalled?card.Item.CanStart==false:card.Item.CanInstall==false){status.Text="此游戏未提供可用的启动或安装动作";return;}
             if(!card.Item.IsInstalled && source is IGameActions){try{((IGameActions)source).Install(card.Item);status.Text="已请求平台安装";}catch(Exception ex){status.Text="安装未启动："+ex.Message;}return;}
+#if STANDALONE
+            try { SetSession("正在启动游戏", true); SaveNavigation(); source.Start(card.Item); }
+#else
             try { SetSession("已请求 Playnite 启动游戏", true); SaveNavigation(); source.Start(card.Item); }
+#endif
             catch (Exception ex) { SetSession("启动失败：" + ex.Message, false); }
         }
 
@@ -412,6 +474,12 @@ namespace ModularShell.PlayniteIntegration
             catch (Exception ex) { media.EndVideo(); status.Text = "视频已回退到背景图：" + ex.Message; }
         }
 
+#if STANDALONE
+        /// <summary>注入独立奖杯数据提供者，模块初始化前通过 ModuleContext 传递给奖杯插件。</summary>
+        public void SetTrophyProvider(ITrophyDataProvider provider) { trophyProvider = provider; }
+        /// <summary>独立游戏源变更事件可能来自后台线程，统一转交 UI 线程刷新快照。</summary>
+        private void OnSourceLibraryChanged() { Dispatcher.BeginInvoke(new Action(RefreshLibrary)); }
+#else
         /// <summary>主题上下文按内容引用匹配，不按标题关联。</summary>
         public override void GameContextChanged(Game oldContext, Game newContext)
         {
@@ -419,6 +487,7 @@ namespace ModularShell.PlayniteIntegration
             foreach (GameCard card in games.Items)
                 if (card.Item.ItemId == newContext.Id.ToString("D")) { games.SelectedItem = card; break; }
         }
+#endif
 
         /// <summary>离开时取消任务并释放外挂，重新进入可再次初始化。</summary>
         private void Release()
@@ -429,6 +498,9 @@ namespace ModularShell.PlayniteIntegration
             var card = games.SelectedItem as GameCard;
             if (loaded && libraryReady) SaveNavigation();
             loaded = false;
+#if STANDALONE
+            if (refreshableSource != null) { refreshableSource.LibraryChanged -= OnSourceLibraryChanged; refreshableSource = null; }
+#endif
             var automatic=assets as IAutomaticAssets;if(automatic!=null)automatic.AssetChanged-=AutomaticAssetChanged;
             DetachInputWindow();
             wallpaperTimer.Stop();StopCue();summarySlot.Content=null;
@@ -540,8 +612,29 @@ namespace ModularShell.PlayniteIntegration
         private void UpdateInputPolling()
         {
             if (loaded && settings.controller && !busy && !maintenanceActive && IsVisible && ownerWindow != null && ownerWindow.IsActive) controllerTimer.Start();
+#if STANDALONE
+            else { controllerTimer.Stop(); externalButtons = 0; externalInputActive = false; controllerInput.Reset(); }
+#else
             else { controllerTimer.Stop(); sdkPressed.Clear(); sdkInputActive = false; controllerInput.Reset(); }
+#endif
         }
+#if STANDALONE
+        /// <summary>标记外部通用手柄驱动（如 SDL2）已接管输入，抑制内部 XInput 重复轮询。</summary>
+        public void SetExternalGamepadOwned(bool owned) { externalGamepadOwned = owned; if (!owned) ClearController(); }
+        /// <summary>指示当前外部通用手柄驱动是否已抑制内置 XInput 轮询。</summary>
+        public bool IsXInputSuppressed { get { return externalInputActive || externalGamepadOwned; } }
+        /// <summary>接收外部通用手柄位掩码输入，收到后抑制内部 XInput 重复轮询。</summary>
+        public void ReceiveGamepadButtons(ushort buttons)
+        {
+            if (buttons != externalButtons) RecordInput("gamepad", "0x" + buttons.ToString("X4"));
+            if (!loaded || busy || maintenanceActive || !settings.controller || !IsVisible || ownerWindow == null || !ownerWindow.IsActive) return;
+            externalInputActive = true;
+            externalButtons = buttons;
+            controllerInput.Process(buttons, DateTime.UtcNow);
+        }
+        /// <summary>设备断开时清除保持按键，防止方向持续重复。</summary>
+        public void ClearController() { externalButtons = 0; externalInputActive = false; controllerInput.Reset(); }
+#else
         /// <summary>使用 Playnite 的公开设备事件支持 DS5；收到 SDK 输入后停止 XInput 轮询，避免双重触发。</summary>
         public void ReceiveController(Playnite.SDK.Events.ControllerInput input, Playnite.SDK.Events.ControllerInputState state)
         {
@@ -560,6 +653,7 @@ namespace ModularShell.PlayniteIntegration
             foreach (var input in sdkPressed) result |= ControllerInput.MapSdk(input);
             return result;
         }
+#endif
         /// <summary>将设备动作映射为宿主命令，不向游戏或系统注入输入。</summary>
         private void HandleController(string action)
         {

@@ -1,0 +1,538 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Noto Sans SC", "Microsoft YaHei UI", system-ui, sans-serif;
+}
+
+:root {
+  --surface: #06080d;
+  --accent: #ffffff;
+  --glow: #9fc7ff;
+  --focus-ms: 160ms;
+  --slide-ms: 260ms;
+  --bg-ms: 650ms;
+  --blur-radius: 30px;
+  --text-scale: 1;
+  --ts: 1;
+  --dim: rgba(255, 255, 255, 0.68);
+  --faint: rgba(255, 255, 255, 0.48);
+  --line: rgba(255, 255, 255, 0.1);
+  --ink: #0a0c11;
+  --danger: #e5484d;
+  --danger-soft: #ffb3b5;
+  --ring-focus: 0 0 0 4px rgba(6, 8, 13, 0.74), 0 0 0 7px var(--accent);
+  --tier-platinum-a: #f4f8ff;
+  --tier-platinum-b: #8fb2e6;
+  --tier-gold-a: #ffe7a3;
+  --tier-gold-b: #c8912f;
+  --tier-silver-a: #f3f5f8;
+  --tier-silver-b: #8e98a6;
+  --tier-bronze-a: #f0b98c;
+  --tier-bronze-b: #8f5232;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: #000;
+  color: #fff;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+html.overlay-window,
+html.overlay-window body,
+html.overlay-window #root {
+  background: transparent;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus ring: a single layer that hugs the cover. */
+.focus-ring {
+  position: absolute;
+  inset: -8px;
+  border-radius: calc(var(--r, 16px) + 8px);
+  border: 3px solid var(--accent);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 0 28px color-mix(in srgb, var(--glow) 55%, transparent);
+  pointer-events: none;
+}
+
+@keyframes focus-pop {
+  0% { transform: scale(1); }
+  11.7% { transform: scale(0.965); }
+  45.9% { transform: scale(1.012); }
+  100% { transform: scale(1); }
+}
+.pop {
+  animation: focus-pop 555ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Light band rests 4.8s, then sweeps left to right over 1.2s; 7s cycle. */
+@keyframes sweep {
+  0%, 68.57% { transform: translateX(-120%) skewX(-18deg); opacity: 0; }
+  70% { opacity: 1; }
+  85.7% { transform: translateX(220%) skewX(-18deg); opacity: 0.9; }
+  86%, 100% { transform: translateX(220%) skewX(-18deg); opacity: 0; }
+}
+.sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: sweep 7s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes kenburns {
+  from { transform: scale(1.02) translate3d(0, 0, 0); }
+  to { transform: scale(1.1) translate3d(-1.5%, -1%, 0); }
+}
+.kenburns {
+  animation: kenburns 28s ease-out forwards;
+}
+
+@keyframes eq {
+  0%, 100% { transform: scaleY(0.25); }
+  50% { transform: scaleY(1); }
+}
+.eq span {
+  display: block;
+  width: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: eq 900ms ease-in-out infinite;
+}
+
+@keyframes metal {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+.metal-text {
+  background: linear-gradient(100deg, #9fb8e0 0%, #ffffff 22%, #a9c4ef 40%, #e9f1ff 60%, #8fb2e6 80%, #ffffff 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: metal 4.5s linear infinite;
+  filter: drop-shadow(0 0 10px rgba(170, 205, 255, 0.45));
+}
+
+@keyframes rise {
+  from { transform: translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  to { transform: translateY(-1080px); opacity: 0; }
+}
+
+.reduced *,
+.reduced *::before,
+.reduced *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+}
+
+.no-sweep .sweep::after {
+  display: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Platinum games keep the standard white focus ring; only the glow turns cool platinum. */
+.focus-ring.platinum {
+  border-color: #fff;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 0 22px rgba(176, 206, 255, 0.85),
+    0 0 56px rgba(140, 180, 240, 0.35);
+}
+
+@keyframes edge-glint {
+  0%, 68.57% { background-position: 100% 0; }
+  85.7%, 100% { background-position: 0% 0; }
+}
+.plat-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(110deg, rgba(170, 198, 240, 0.5) 0 42%, #ffffff 50%, rgba(170, 198, 240, 0.5) 58% 100%);
+  background-size: 300% 100%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: edge-glint 7s linear infinite;
+  pointer-events: none;
+}
+
+.sweep-plat::after {
+  background: linear-gradient(90deg, transparent, rgba(214, 230, 255, 0.45), transparent);
+}
+
+@keyframes twinkle {
+  0%, 100% { transform: scale(0) rotate(0deg); opacity: 0; }
+  50% { transform: scale(1) rotate(90deg); opacity: 1; }
+}
+.twinkle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: radial-gradient(circle, #fff 0 18%, transparent 20%), conic-gradient(from 45deg, transparent 0 20deg, #fff 22deg 24deg, transparent 26deg 110deg, #fff 112deg 114deg, transparent 116deg 200deg, #fff 202deg 204deg, transparent 206deg 290deg, #fff 292deg 294deg, transparent 296deg);
+  filter: drop-shadow(0 0 6px #cfe0ff);
+  animation: twinkle 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Dynamic per-game colour: halo behind the focused tile. */
+.game-halo {
+  position: absolute;
+  inset: -40px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--glow) 45%, transparent), transparent 65%);
+  filter: blur(10px);
+  pointer-events: none;
+  transition: background 600ms ease, opacity 320ms ease;
+}
+
+/* TopBar soft-glow focus backing and active section indicator. */
+.topbar-focus-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--glow) 22%, rgba(255, 255, 255, 0.16)),
+    color-mix(in srgb, var(--glow) 10%, rgba(255, 255, 255, 0.06))
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 0 22px color-mix(in srgb, var(--glow) 30%, transparent);
+  pointer-events: none;
+}
+
+.topbar-section-indicator {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 2px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--glow) 60%, #fff),
+    #ffffff,
+    color-mix(in srgb, var(--glow) 60%, #fff)
+  );
+  box-shadow: 0 0 12px color-mix(in srgb, var(--glow) 85%, transparent);
+  pointer-events: none;
+}
+
+/* High contrast: thicker, brighter focus and more opaque panels. */
+.hc {
+  --dim: rgba(255, 255, 255, 0.92);
+  --faint: rgba(255, 255, 255, 0.84);
+  --ring-focus: 0 0 0 4px #000000, 0 0 0 9px #ffd84d;
+}
+.hc .focus-ring {
+  border-width: 5px;
+  border-color: #ffd84d;
+  box-shadow: 0 0 0 3px #000, 0 0 0 7px #ffd84d;
+}
+.hc .topbar-focus-pill {
+  background: rgba(0, 0, 0, 0.55);
+  box-shadow: none;
+}
+.hc .topbar-section-indicator {
+  background: #ffd84d;
+  box-shadow: none;
+}
+.hc .text-white\/40,
+.hc .text-white\/45,
+.hc .text-white\/50,
+.hc .text-white\/55,
+.hc .text-white\/60,
+.hc .text-white\/65 {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+/* Accessibility text size scaling via root CSS variable without breaking 1920x1080 canvas. */
+html.text-large {
+  --text-scale: 1.12;
+  --ts: 1.12;
+}
+html.text-xlarge {
+  --text-scale: 1.24;
+  --ts: 1.24;
+}
+:is(html.text-large, html.text-xlarge) .text-\[13px\] { font-size: calc(13px * var(--text-scale)); }
+:is(html.text-large, html.text-xlarge) .text-\[14px\] { font-size: calc(14px * var(--text-scale)); }
+:is(html.text-large, html.text-xlarge) .text-\[15px\] { font-size: calc(15px * var(--text-scale)); }
+:is(html.text-large, html.text-xlarge) .text-\[16px\] { font-size: calc(16px * var(--text-scale)); }
+:is(html.text-large, html.text-xlarge) .text-\[17px\] { font-size: calc(17px * var(--text-scale)); }
+:is(html.text-large, html.text-xlarge) .text-\[18px\] { font-size: calc(18px * var(--text-scale)); }
+:is(html.text-large, html.text-xlarge) .text-\[19px\] { font-size: calc(19px * var(--text-scale)); }
+:is(html.text-large, html.text-xlarge) .text-\[20px\] { font-size: calc(20px * var(--text-scale)); }
+:is(html.text-large, html.text-xlarge) .text-\[21px\] { font-size: calc(21px * var(--text-scale)); }
+:is(html.text-large, html.text-xlarge) .text-\[22px\] { font-size: calc(22px * var(--text-scale)); }
+:is(html.text-large, html.text-xlarge) .text-\[24px\] { font-size: calc(24px * var(--text-scale)); }
+
+/* ---------- Opus 5.5 Component System Primitives ---------- */
+.ms-panel {
+  border-radius: 26px;
+  background: rgba(14, 16, 23, 0.56);
+  backdrop-filter: blur(var(--blur-radius)) saturate(1.2);
+  -webkit-backdrop-filter: blur(var(--blur-radius)) saturate(1.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition: box-shadow var(--focus-ms) ease, transform var(--focus-ms) cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.ms-panel-focus {
+  box-shadow: var(--ring-focus), 0 18px 50px rgba(0, 0, 0, 0.42);
+  transform: translateY(-3px);
+}
+.hc .ms-panel {
+  background: rgba(8, 10, 14, 0.9);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.34);
+}
+.hc .ms-panel-focus {
+  box-shadow: var(--ring-focus);
+}
+
+/* Action buttons: white fill = primary action priority, outer ring = focus */
+.ms-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-radius: 999px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: #ffffff;
+  background: linear-gradient(rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.12)), rgba(12, 14, 20, 0.42);
+  backdrop-filter: blur(22px) saturate(1.2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  transition: background var(--focus-ms) ease, color var(--focus-ms) ease, transform var(--focus-ms) cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow var(--focus-ms) ease, opacity var(--focus-ms) ease;
+}
+.ms-btn.is-focus {
+  transform: scale(1.035);
+  background: linear-gradient(rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.24)), rgba(12, 14, 20, 0.5);
+  box-shadow: var(--ring-focus), 0 14px 40px rgba(0, 0, 0, 0.36);
+}
+.ms-btn-primary {
+  background: #ffffff;
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32);
+}
+.ms-btn-primary.is-focus {
+  background: #ffffff;
+  color: var(--ink);
+  box-shadow: var(--ring-focus), 0 14px 40px rgba(0, 0, 0, 0.38);
+}
+.ms-btn-danger {
+  color: var(--danger-soft);
+  background: linear-gradient(rgba(255, 90, 95, 0.18), rgba(255, 90, 95, 0.18)), rgba(40, 8, 10, 0.44);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 90, 95, 0.42);
+}
+.ms-btn-danger.is-focus {
+  background: var(--danger);
+  color: #ffffff;
+  box-shadow: var(--ring-focus), 0 14px 40px rgba(0, 0, 0, 0.38);
+}
+.ms-btn.is-wait {
+  opacity: 0.62;
+}
+.ms-btn-danger.is-wait.is-focus {
+  background: rgba(229, 72, 77, 0.44);
+}
+.ms-btn.is-disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.ms-btn-primary.is-disabled {
+  background: rgba(255, 255, 255, 0.62);
+}
+.hc .ms-btn:not(.ms-btn-primary):not(.ms-btn-danger) {
+  background: rgba(14, 16, 22, 0.86);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.72);
+}
+.hc .ms-btn:not(.ms-btn-primary):not(.ms-btn-danger).is-focus {
+  background: rgba(40, 44, 56, 0.96);
+  box-shadow: var(--ring-focus);
+}
+
+/* Setting & Config rows: editable / readonly / external / disabled / nav + saving / failed */
+.ms-row {
+  position: relative;
+  min-height: 84px;
+  padding: 15px 26px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  color: #ffffff;
+  transition: background var(--focus-ms) ease, color var(--focus-ms) ease, box-shadow var(--focus-ms) ease;
+}
+.ms-row.is-focus {
+  background: #ffffff;
+  color: var(--ink);
+}
+.ms-row.k-ro .ms-row-val {
+  color: rgba(255, 255, 255, 0.76);
+}
+.ms-row.is-focus.k-ro .ms-row-val {
+  color: rgba(10, 12, 17, 0.78);
+}
+.ms-row.k-dis .ms-row-title,
+.ms-row.k-dis .ms-row-val {
+  opacity: 0.45;
+}
+.ms-row.k-dis .ms-row-sub {
+  color: var(--dim);
+}
+.ms-row.is-focus.k-dis {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.88);
+}
+.ms-row.is-focus.k-dis .ms-row-sub {
+  color: rgba(255, 255, 255, 0.88);
+}
+.ms-row.is-focus.k-dis .ms-row-val {
+  color: #ffffff;
+}
+.ms-row.st-failed::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 16px;
+  bottom: 16px;
+  width: 4px;
+  border-radius: 2px;
+  background: #ff5a5f;
+}
+.ms-row-err {
+  color: var(--danger-soft);
+}
+.ms-row.is-focus .ms-row-err {
+  color: #b42328;
+}
+.hc .ms-row.is-focus:not(.k-dis) {
+  box-shadow: 0 0 0 3px #000000, 0 0 0 7px #ffd84d;
+}
+.hc .ms-row.is-focus.k-dis {
+  box-shadow: inset 0 0 0 3px #ffd84d;
+}
+.hc .ms-row-err {
+  color: #ffc9cb;
+}
+.hc .ms-row.is-focus .ms-row-err {
+  color: #9e1b20;
+}
+
+/* Viewport fade masks for independent scrollable lists & library grid */
+.vp-fade-top {
+  -webkit-mask-image: linear-gradient(transparent 0, #000 42px);
+  mask-image: linear-gradient(transparent 0, #000 42px);
+}
+.vp-fade-bottom {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 42px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 42px), transparent);
+}
+.vp-fade-both {
+  -webkit-mask-image: linear-gradient(transparent 0, #000 42px, #000 calc(100% - 42px), transparent);
+  mask-image: linear-gradient(transparent 0, #000 42px, #000 calc(100% - 42px), transparent);
+}
+
+/* Pulsing running indicator dot */
+@keyframes ms-live-pulse {
+  70% { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+}
+.ms-live-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55);
+  animation: ms-live-pulse 2.2s infinite;
+  flex: none;
+}
+
+/* Hint bar backing so face glyphs stay readable on bright artwork */
+.ms-hint-bar {
+  padding: 8px 20px 8px 14px;
+  border-radius: 28px;
+  background: rgba(6, 8, 13, 0.44);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+}
+.hc .ms-hint-bar {
+  background: rgba(0, 0, 0, 0.84);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+
+/* Shared translucent panel helper using configurable blur radius. */
+.blur-surface {
+  backdrop-filter: blur(var(--blur-radius));
+  -webkit-backdrop-filter: blur(var(--blur-radius));
+}
+
+/* 4K 120Hz performance guardrail: cap backdrop-filter radius and degrade during transitions. */
+.perf-blur-cap {
+  --blur-radius: 12px;
+}
+.perf-blur-cap .blur-surface,
+.perf-blur-cap [class*="backdrop-blur"] {
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+}
+.perf-blur-cap.perf-transitioning .blur-surface,
+.perf-blur-cap.perf-transitioning [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.perf-blur-cap .game-halo {
+  filter: blur(6px);
+}
+.perf-blur-cap.perf-transitioning .game-halo {
+  filter: none;
+}
+.perf-blur-cap .topbar-focus-pill {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+@keyframes flash {
+  from { opacity: 0.9; }
+  to { opacity: 0; }
+}
+@keyframes rec {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* The vinyl record remains mounted so pausing keeps its exact angle; reduced motion freezes it. */
+@keyframes record-turn {
+  to { transform: rotate(360deg); }
+}
+.record-disc {
+  animation: record-turn 14s linear infinite;
+}
+.reduced .record-disc {
+  animation: none !important;
+}

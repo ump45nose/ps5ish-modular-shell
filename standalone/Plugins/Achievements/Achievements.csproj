@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <AssemblyName>Achievements</AssemblyName>
+    <RootNamespace>AchievementAdapter</RootNamespace>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shell.Contracts\Shell.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\plugins\Achievements\Achievements.cs" Link="Achievements.cs" />
+    <Compile Include="..\..\..\plugins\Achievements\TrophySummary.cs" Link="TrophySummary.cs" />
+    <Compile Include="..\..\..\plugins\Achievements\TrophyDetails.cs" Link="TrophyDetails.cs" />
+    <Compile Include="..\..\..\plugins\Achievements\UnlockAudio.cs" Link="UnlockAudio.cs" />
+    <None Include="..\..\..\plugins\Achievements\plugin.json" Link="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\plugins\Achievements\trophies.xaml" Link="trophies.xaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

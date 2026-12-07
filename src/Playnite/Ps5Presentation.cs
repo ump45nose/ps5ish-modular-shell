@@ -103,12 +103,16 @@ namespace ModularShell.PlayniteIntegration
             if(pendingLibraryRefresh&&!OverlayOpen)RefreshLibrary();var config=settingsDraft??experience;if(config==null)return;
             bool general=IsGeneralPage;bool active=loaded&&!busy&&IsVisible&&ownerWindow!=null&&ownerWindow.IsActive&&!startupActive;
             // 打开界面或保持前台时刷新平台；来源内部负责单飞、节流和宿主版本边界。
+#if STANDALONE
+            if(active&&DateTime.UtcNow>=nextSteamRefresh){nextSteamRefresh=DateTime.UtcNow.AddSeconds(15);var refresh=source as IGameLibraryRefresh;if(refresh!=null&&lifetime!=null){refresh.RefreshAsync(lifetime.Token).ContinueWith(t=>{var ignored=t.Exception;},TaskContinuationOptions.OnlyOnFaulted);}}
+#else
             if(active&&DateTime.UtcNow>=nextSteamRefresh){nextSteamRefresh=DateTime.UtcNow.AddSeconds(15);var platform=source as PlayniteSource;if(platform!=null)platform.RefreshSteamAsync(ownerWindow.DataContext,Path.Combine(dataRoot,"platform-sync.log"));}
+#endif
             pageBackdrop.Visibility=general?Visibility.Visible:Visibility.Collapsed;
             libraryPage.Visibility=showAll&&!OverlayOpen?Visibility.Visible:Visibility.Collapsed;
             homeGrid.Visibility=general||OverlayOpen||manualTrailer?Visibility.Collapsed:Visibility.Visible;
             summarySlot.Visibility=gameLogo.Visibility=general||OverlayOpen?Visibility.Collapsed:Visibility.Visible;
-            logoFallback.Visibility=general||OverlayOpen||gameLogo.Source!=null?Visibility.Collapsed:Visibility.Visible;
+            logoFallback.Visibility=isCinemaLayout||general||OverlayOpen||gameLogo.Source!=null?Visibility.Collapsed:Visibility.Visible;
             pageDust.Visibility=active&&!settings.reducedMotion&&config.pageParticles&&!manualTrailer?Visibility.Visible:Visibility.Collapsed;
             if(!active||OverlayOpen)StopFocusParticles();
             else { var selected=games.ItemContainerGenerator.ContainerFromItem(games.SelectedItem) as FrameworkElement; if(!ReferenceEquals(focusedCard,selected)){StopFocusParticles();focusedCard=selected;} if(focusOverlay.Visibility!=Visibility.Visible&&focusedCard!=null)StartFocusParticles(); }
@@ -229,7 +233,11 @@ namespace ModularShell.PlayniteIntegration
                 ChoiceRow("奖杯布局",new[]{"纵向列表","横向卡片"},new[]{"rows","cards"},()=>c.trophyLayout,v=>c.trophyLayout=v);ToggleRow("首页摘要",()=>c.homeSummary,v=>c.homeSummary=v);ToggleRow("四色汇总",()=>c.detailColors,v=>c.detailColors=v);ToggleRow("白金微光",()=>c.platinumGlow,v=>c.platinumGlow=v);ToggleRow("解锁音效",()=>c.trophySounds,v=>c.trophySounds=v);
                 ChoiceRow("奖杯音量",new[]{"低","中","高"},new[]{"0.3","0.65","1"},()=>c.trophyVolume.ToString(System.Globalization.CultureInfo.InvariantCulture),v=>c.trophyVolume=Double.Parse(v,System.Globalization.CultureInfo.InvariantCulture));FileRow("奖杯解锁音效",()=>c.trophySound,v=>c.trophySound=v,audio);
                 settingRows.Children.Add(SettingButton("试听奖杯音效","",()=>AuditionCue("trophy")));
+#if STANDALONE
+                settingRows.Children.Add(new TextBlock{Text="数据：Steam 官方公开接口与本地缓存\n声音：独立奖杯适配模块",Foreground=Brushes.LightGray,FontSize=14,Margin=new Thickness(14),TextWrapping=TextWrapping.Wrap});
+#else
                 settingRows.Children.Add(new TextBlock{Text="通知窗口：Playnite Achievements\n声音：独立奖杯适配模块",Foreground=Brushes.LightGray,FontSize=14,Margin=new Thickness(14),TextWrapping=TextWrapping.Wrap});
+#endif
             }else{
                 ToggleRow("自动预告",()=>GetOption("OptionAutoVideo"),v=>SetOption("OptionAutoVideo",v));ToggleRow("预告原声",()=>GetOption("OptionTrailerAudio"),v=>SetOption("OptionTrailerAudio",v));ToggleRow("手柄",()=>GetOption("OptionController"),v=>SetOption("OptionController",v));
                 settingRows.Children.Add(SettingButton("素材与缓存维护","",OpenMaintenance));settingRows.Children.Add(SettingButton("布局预设","",SwitchLayout));

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Shell.Standalone.Core</AssemblyName>
+    <RootNamespace>ModularShell.Standalone</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Shell.Contracts\Shell.Contracts.csproj" />
+  </ItemGroup>
+</Project>

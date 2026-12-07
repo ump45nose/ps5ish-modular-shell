@@ -56,6 +56,21 @@ namespace AchievementAdapter
             result.Platinum=hasCapstone?capstoneUnlocked:Object.Equals(completed,true);
             return result;
         }
+        /// <summary>将独立模式通用奖杯数据无损映射为统一快照。</summary>
+        public static TrophySnapshot FromData(TrophyData data)
+        {
+            var result=new TrophySnapshot();
+            if(data==null||!data.Available||data.Total<=0||data.Unlocked<0||data.Unlocked>data.Total)return result;
+            result.Available=true;
+            result.Unlocked=data.Unlocked;
+            result.Total=data.Total;
+            result.Platinum=data.Platinum;
+            result.Gold=data.Gold>=0?data.Gold.ToString(CultureInfo.InvariantCulture):"—";
+            result.Silver=data.Silver>=0?data.Silver.ToString(CultureInfo.InvariantCulture):"—";
+            result.Bronze=data.Bronze>=0?data.Bronze.ToString(CultureInfo.InvariantCulture):"—";
+            result.Items=data.Items==null?new object[0]:data.Items.Cast<object>().ToArray();
+            return result;
+        }
     }
 
     /// <summary>WPF 只读多绑定；PA 替换公开集合或统计时重新生成完整快照。</summary>
@@ -85,6 +100,9 @@ namespace AchievementAdapter
         public TrophySnapshot Snapshot {get{return (TrophySnapshot)GetValue(SnapshotProperty);}set{SetValue(SnapshotProperty,value);}}
         private readonly FrameworkElement source;
         private readonly MultiBinding snapshotBinding;
+        private readonly ITrophyDataProvider trophyProvider;
+        private readonly GameItem trophyItem;
+        private readonly StackPanel panel;
         private readonly TextBlock percent,counts,gold,silver,bronze,missing,platinumCount;
         private readonly StackPanel available,platinum;
         private readonly Border sweep; private readonly Grid tiers; private readonly bool detailed;
@@ -97,6 +115,8 @@ namespace AchievementAdapter
         private RotateTransform platinumRotation;
         private readonly System.Windows.Threading.DispatcherTimer refreshTimer=new System.Windows.Threading.DispatcherTimer();
         private string refreshId;
+        private System.Threading.CancellationTokenSource loadCts;
+        private int loadVersion;
         /// <summary>只在当前控件可见、宿主前台时请求 PA 刷新，隐藏及卸载不轮询。</summary>
         private async void RefreshCurrent(object sender,EventArgs args)
         {
@@ -107,13 +127,13 @@ namespace AchievementAdapter
             var binding=BindingOperations.GetMultiBindingExpression(this,SnapshotProperty);if(binding!=null)binding.UpdateTarget();
         }
 
-        /// <summary>建立隐藏公开控件与绑定生命周期，卸载时清除绑定并停止动画。</summary>
-        public TrophySummary(FrameworkElement source,string id,bool detailed=false)
+        /// <summary>独立模式与 Playnite 模式共享的完整视觉树构造。</summary>
+        private TrophySummary(bool detailed)
         {
-            this.source=source;this.detailed=detailed;refreshId=id;refreshTimer.Tick+=RefreshCurrent;Padding=new Thickness(16,12,16,14);CornerRadius=new CornerRadius(3);ClipToBounds=true;
+            this.detailed=detailed;Padding=new Thickness(16,12,16,14);CornerRadius=new CornerRadius(3);ClipToBounds=true;
             Background=new SolidColorBrush(Color.FromArgb(195,12,19,26));BorderThickness=new Thickness(1);BorderBrush=Brushes.Transparent;
             var root=new Grid();Child=root;
-            var panel=new StackPanel();root.Children.Add(panel);
+            panel=new StackPanel();root.Children.Add(panel);
             var heading=new DockPanel();heading.Children.Add(Label("奖杯",12));
             platinum=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Visibility=Visibility.Collapsed};
             platinum.Children.Add(Icon(Color.FromRgb(171,227,255),17));platinum.Children.Add(Label(" 白金",12));heading.Children.Add(platinum);panel.Children.Add(heading);
@@ -127,7 +147,7 @@ namespace AchievementAdapter
             // 首页回归简洁比例与细进度线；详情使用更大的数字适合远距离阅读。
             percent.FontSize=counts.FontSize=detailed?30:19;
             stats.ColumnDefinitions[0].Width=new GridLength(detailed?160:84);
-            if(!detailed){var progress=new ProgressBar{Height=2,Maximum=100,Foreground=Brushes.White,Background=new SolidColorBrush(Color.FromArgb(65,255,255,255)),Margin=new Thickness(0,10,0,0)};progress.SetBinding(System.Windows.Controls.Primitives.RangeBase.ValueProperty,new Binding("DataContext.Percent"){Source=source});available.Children.Add(progress);homeProgress=progress;
+            if(!detailed){var progress=new ProgressBar{Height=2,Maximum=100,Foreground=Brushes.White,Background=new SolidColorBrush(Color.FromArgb(65,255,255,255)),Margin=new Thickness(0,10,0,0)};available.Children.Add(progress);homeProgress=progress;
                 // 首页采用奖杯、完成度、获得数量三列，底部保留用户要求的细进度线。
                 heading.Visibility=Visibility.Collapsed;Padding=new Thickness(14,12,14,10);CornerRadius=new CornerRadius(0);
                 available.Margin=new Thickness(0);stats.ColumnDefinitions.Clear();
@@ -140,14 +160,72 @@ namespace AchievementAdapter
                 homeTrophy=(System.Windows.Shapes.Path)Icon(Color.FromRgb(194,205,215),35);emblem.Children.Add(homeTrophy);
                 platinumLabel=Label("白金",10);platinumLabel.Visibility=Visibility.Collapsed;emblem.Children.Add(platinumLabel);stats.Children.Add(emblem);
             }
-            source.Width=1;source.Height=1;source.Opacity=0;source.IsHitTestVisible=false;panel.Children.Add(source);
             sweep=new Border {Width=70,HorizontalAlignment=HorizontalAlignment.Left,IsHitTestVisible=false,Opacity=0,RenderTransform=sweepPosition,Background=new LinearGradientBrush(Colors.Transparent,Color.FromArgb(85,210,241,255),0)};root.Children.Add(sweep);
+        }
+
+        /// <summary>建立隐藏公开控件与绑定生命周期，卸载时清除绑定并停止动画。</summary>
+        public TrophySummary(FrameworkElement source,string id,bool detailed=false):this(detailed)
+        {
+            this.source=source;refreshId=id;refreshTimer.Tick+=RefreshCurrent;
+            if(!detailed&&homeProgress!=null)homeProgress.SetBinding(System.Windows.Controls.Primitives.RangeBase.ValueProperty,new Binding("DataContext.Percent"){Source=source});
+            source.Width=1;source.Height=1;source.Opacity=0;source.IsHitTestVisible=false;panel.Children.Add(source);
             snapshotBinding=new MultiBinding {Converter=new TrophySnapshotConverter {GameId=id},Mode=BindingMode.OneWay};
             // SelectedGame 是 Playnite 全局选择；主题控件 GameContext 对应 ModernTheme 的独立选择。
             foreach(var path in new[]{"ModernTheme.SelectedGameId","GamesWithAchievements","Achievements","IsCompleted","UnlockedCount","AchievementCount"})snapshotBinding.Bindings.Add(new Binding("DataContext."+path){Source=source,Mode=BindingMode.OneWay});
             SetBinding(SnapshotProperty,snapshotBinding);
             Loaded+=(s,e)=>{SetBinding(SnapshotProperty,snapshotBinding);Render();refreshTimer.Interval=TimeSpan.FromMilliseconds(800);refreshTimer.Start();};
             Unloaded+=(s,e)=>{refreshTimer.Stop();BindingOperations.ClearBinding(this,SnapshotProperty);StopSweep();wasPlatinum=false;};
+        }
+
+        /// <summary>独立模式直接消费 ITrophyDataProvider，复用完全一致的视觉树与白金扫光动效。</summary>
+        public TrophySummary(ITrophyDataProvider provider,GameItem item,bool detailed=false):this(detailed)
+        {
+            trophyProvider=provider;trophyItem=item;
+            Loaded+=(s,e)=>{Render();LoadFromProviderAsync(false);};
+            Unloaded+=(s,e)=>{CancelPendingLoad();StopSweep();wasPlatinum=false;};
+        }
+
+        /// <summary>异步拉取独立模式奖杯数据；卸载或换游戏时通过 CancellationToken 防止过期响应回流。</summary>
+        private async void LoadFromProviderAsync(bool forceRefresh)
+        {
+            if(trophyProvider==null||trophyItem==null)return;
+            CancelPendingLoad();
+            var cts=new System.Threading.CancellationTokenSource();
+            loadCts=cts;
+            int version=++loadVersion;
+            try
+            {
+                var data=await trophyProvider.GetTrophiesAsync(trophyItem,forceRefresh,cts.Token);
+                if(cts.IsCancellationRequested||version!=loadVersion||!IsLoaded)return;
+                var mapped=TrophySnapshot.FromData(data);
+                ApplyProviderSnapshot(mapped,cts,version);
+            }
+            catch(OperationCanceledException){}
+            catch(Exception ex)
+            {
+                if(!cts.IsCancellationRequested&&version==loadVersion&&IsLoaded)
+                {
+                    ToolTip="奖杯加载失败："+ex.GetBaseException().Message;
+                    if(lastValidSnapshot==null)Snapshot=new TrophySnapshot();
+                }
+            }
+        }
+
+        private void ApplyProviderSnapshot(TrophySnapshot mapped,System.Threading.CancellationTokenSource cts,int version)
+        {
+            if(Dispatcher.CheckAccess()){if(!cts.IsCancellationRequested&&version==loadVersion&&IsLoaded)Snapshot=mapped;}
+            else Dispatcher.BeginInvoke(new Action(()=>{if(!cts.IsCancellationRequested&&version==loadVersion&&IsLoaded)Snapshot=mapped;}));
+        }
+
+        private void CancelPendingLoad()
+        {
+            var previous=loadCts;
+            loadCts=null;
+            if(previous!=null)
+            {
+                try{previous.Cancel();}catch{}
+                try{previous.Dispose();}catch{}
+            }
         }
         /// <summary>通用偏好由宿主传入，减少动效立即结束进行中的扫光。</summary>
         public void SetReducedMotion(bool value){reduced=value;if(value)StopSweep();}

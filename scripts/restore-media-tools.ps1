@@ -7,7 +7,7 @@ $manifest = Get-Content -LiteralPath (Join-Path $root 'third-party\media-tools.l
 foreach ($tool in $manifest.tools) {
     $target = Join-Path $directory $tool.name
     if (-not (Test-Path -LiteralPath $target)) {
-        if ($tool.localSource -and (Test-Path -LiteralPath $tool.localSource)) { Copy-Item -LiteralPath $tool.localSource -Destination $target }
+        if ($tool.localSource -and (Test-Path -LiteralPath ([Environment]::ExpandEnvironmentVariables($tool.localSource)))) { Copy-Item -LiteralPath ([Environment]::ExpandEnvironmentVariables($tool.localSource)) -Destination $target }
         elseif ($tool.url) { Invoke-WebRequest -Uri $tool.url -OutFile $target -UseBasicParsing -TimeoutSec 120 }
         else { throw "缺少锁定工具 $($tool.name)，请恢复清单指定版本。" }
     }

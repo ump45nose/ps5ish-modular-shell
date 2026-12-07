@@ -8,7 +8,7 @@
 - 白金条件的有/无/未加载 Capstone 与错误游戏 ID 已通过自动回归；真实已白金游戏、扫光和减少动效实机用例仍待完成。
 - 奖杯阶段日志：artifacts/validation-trophies-4k-20260907.log；实机截图：artifacts/live-trophies-4k-20260907。
 - 奖杯阶段包 SHA256：DB5AD23E410CBF328511FE4F19B5CF50519EF510FAB67E9699BA0BB738B558D9。
-- 奖杯阶段回退备份：C:\Users\17290\AppData\Roaming\Playnite\ModularShell-backups\library-20260907-151552-df84fbaaf61d478ea38c28f7cc5f9698。
+- 奖杯阶段回退备份：%USERPROFILE%\AppData\Roaming\Playnite\ModularShell-backups\library-20260907-151552-df84fbaaf61d478ea38c28f7cc5f9698。
 - 自动素材服务、旧缓存质量门槛、实际4K解码及管理窗口已实现并部署；工程交付完成，完整实机退出条件尚未全部满足。以下记录取代此前“正在实现”状态。
 
 ## 质量与兼容约定
@@ -43,7 +43,7 @@ Steam 使用 path_full、Hero 2x、官方 Logo 原图与 max/HLS 预告；读取
 
 最终包 [ModularShell-0.8.0.pext](../artifacts/ModularShell-0.8.0.pext)，SHA256：`2EABF505AAA3EAB170E8F161C87223D7A999656E87DD0BCD076A06B5023566E7`。2026-09-07 16:17:44完成部署，698个扩展文件及46个主题文件校验；回执见 artifacts/installation-receipt.json。16:19正常重启后日志确认 Modular Shell 0.8.0、PA 3.1.3及全屏窗口装载。没有启动用户游戏或更改影视观看进度。
 
-本阶段回退备份：`C:\Users\17290\AppData\Roaming\Playnite\ModularShell-backups\library-20260907-161739-879b36d7a112468888acd91260f34dd5`。恢复前正常退出Playnite，按备份清单恢复扩展和主题；自动缓存与用户原文件独立保留。奖杯阶段安装包另存 artifacts/releases/trophies-20260907.pext，独立备份见前文。本轮未执行回退演练，不把“存在备份”当作恢复验收通过。
+本阶段回退备份：`%USERPROFILE%\AppData\Roaming\Playnite\ModularShell-backups\library-20260907-161739-879b36d7a112468888acd91260f34dd5`。恢复前正常退出Playnite，按备份清单恢复扩展和主题；自动缓存与用户原文件独立保留。奖杯阶段安装包另存 artifacts/releases/trophies-20260907.pext，独立备份见前文。本轮未执行回退演练，不把“存在备份”当作恢复验收通过。
 
 ## 明确未通过项与下一步
 

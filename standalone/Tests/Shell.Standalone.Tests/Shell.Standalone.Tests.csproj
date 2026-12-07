@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shell.Contracts\Shell.Contracts.csproj" />
+    <ProjectReference Include="..\..\Shell.Core\Shell.Core.csproj" />
+    <ProjectReference Include="..\..\Shell.Standalone.Core\Shell.Standalone.Core.csproj" />
+    <ProjectReference Include="..\..\Plugins\Demo\Demo.csproj" />
+    <ProjectReference Include="..\..\Plugins\LocalAssets\LocalAssets.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Shell.Standalone.App\StartupOptions.cs" Link="StandaloneApp\StartupOptions.cs" />
+    <Compile Include="..\..\Shell.Standalone.App\StandaloneSettings.cs" Link="StandaloneApp\StandaloneSettings.cs" />
+    <Compile Include="CoreAndAssetsTests.cs" />
+    <Compile Include="StandaloneAppConfigTests.cs" />
+    <Compile Include="ScannersAndCatalogTests.cs" />
+    <Compile Include="SessionAndSourceTests.cs" />
+    <Compile Include="GamepadTests.cs" />
+    <Compile Include="TrophyServiceTests.cs" />
+    <Compile Include="IntegrationTests.cs" />
+  </ItemGroup>
+</Project>

@@ -30,7 +30,7 @@ PA 保留通知窗口所有权；本项目奖杯插件提供音效适配。不�
 本次已完成备份重新部署，扩展 701 文件、主题 47 文件散列校验通过。安装 DLL 与构建 SHA256 均为 `21A8D74E11354EB27F253AC46A9E0DB3910C6FA6F7E8BF07F06DADAD1EAD298E`。
 实机验证：打开显示、声音、启屏、奖杯设置分类；保存返回；再次进入设置。修复后的进程日志无新增异常。
 截图：`artifacts/ps5-validation/live-settings-fixed.png`；部署记录：`artifacts/validation-settings-fix-deploy.log`。
-备份：`C:\Users\17290\AppData\Roaming\Playnite\ModularShell-backups\library-20260909-123858-c5d70ac937e94ae1845105f3810c3d09`。
+备份：`%USERPROFILE%\AppData\Roaming\Playnite\ModularShell-backups\library-20260909-123858-c5d70ac937e94ae1845105f3810c3d09`。
 
 这条修复完成不代表整体 PS5 计划的所有实机验收完成；游戏内真实解锁、实体手柄、电视听感及剩余声音同步录制仍待验证。
 

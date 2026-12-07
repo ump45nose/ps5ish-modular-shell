@@ -7,7 +7,7 @@
 ## 19:49 音画修正（最新有效状态）
 
 - 用户明确专属音乐优先游戏原声，无可用来源继续默认曲；继续接受 4K60、成就已验收，不重新列为阻塞。
-- 已部署包 SHA-256：`1B60BE3242A363ECA8BB36872AD188378D50C8B1482EE9907A4C34E87C3830EE`。扩展 690 文件、主题 46 文件校验并正常重启；备份 `C:/Users/17290/AppData/Roaming/Playnite/ModularShell-backups/library-20260906-194933-ee175e0f007a415f961971c7ce358086`。
+- 已部署包 SHA-256：`1B60BE3242A363ECA8BB36872AD188378D50C8B1482EE9907A4C34E87C3830EE`。扩展 690 文件、主题 46 文件校验并正常重启；备份 `%USERPROFILE%/AppData/Roaming/Playnite/ModularShell-backups/library-20260906-194933-ee175e0f007a415f961971c7ce358086`。
 - 构建日志 156 条 PASS，素材脚本 6 条 PASS；新增自动预告片尾恢复当前音乐、取消不恢复旧音乐，以及本机原声目录与安装路径边界验证。
 - 默认低频合成循环已替换为 Kevin MacLeod 的 Dreams Become Real 原始 MP3，官方来源及 CC BY 4.0 署名见 `third-party/THEME-MUSIC.md`，设置页已实际显示署名。
 - 本机 Europa Universalis V 和 Victoria 3 已接入独立原声 MP3，直接引用安装文件并记录散列。Slay the Spire 2 没有可直接引用的独立音频，按用户选择继续默认曲。素材清单已同步 `artifacts/game-media-report.json`。
@@ -19,7 +19,7 @@
 
 - 已接受用户的 4K60 标准，成就验收已由用户确认通过。
 - 找到并修复实机预告故障根因：Playnite 为 32 位，原视频包仅含 x64 运行时。现从相同 SHA 锁定官方依赖包补齐 x86，并按进程位数选择。构建增加真正的 `/platform:x86` 解码程序，两个架构都验证首帧像素、音轨、定位、取消和释放；完整构建 **154 PASS**。
-- 当前已安装包 SHA-256：`D140654F151937D1830C4B8DEA7D93C20A07341377A50913D9F493B82B8E1F38`。扩展 **689** 文件、主题 **46** 文件相对路径校验通过；备份 `C:/Users/17290/AppData/Roaming/Playnite/ModularShell-backups/library-20260906-174035-9428a1b922b14429937f6817e9626234`，已正常重启。
+- 当前已安装包 SHA-256：`D140654F151937D1830C4B8DEA7D93C20A07341377A50913D9F493B82B8E1F38`。扩展 **689** 文件、主题 **46** 文件相对路径校验通过；备份 `%USERPROFILE%/AppData/Roaming/Playnite/ModularShell-backups/library-20260906-174035-9428a1b922b14429937f6817e9626234`，已正常重启。
 - 首批 **9 款官方预告**已缓存为 H.264/AAC MP4，含 Slay the Spire 2，逐项 ffprobe 验证见 `artifacts/game-media-probes.json`。两项暂时 TLS 错误经定向重试已成功；Onimusha 试玩版未返回可用素材，不伪造视频。完整素材清单在用户目录 `game-media-report.json` 与 `assets.json`。
 - **真实全屏自动播放通过两款样本**：Battlefield 6 正常显示动态预告，切换 Slay the Spire 2 后旧画面停止，新预告正常显示。证据 `artifacts/live-0.8.0/slay-auto-trailer.jpg`。这不等于全部游戏逐项、100 次切换或 30 分钟稳定性通过。
 - 专属游戏音乐仍未补齐，继续使用原创主题默认 BGM。未取得录屏证据，尚未完整核验实际声音输出与预告原声接管。
@@ -29,7 +29,7 @@
 
 - 用户已处理防火墙及 Steam/PA 认证，并明确成就验收通过；不再作为阻塞项。
 - 用户接受 Mi Monitor 作为同规格显示设备，接受主页面 3840×2160、约 60 Hz；不再以 120 Hz 或帧率作为完成门槛，继续其他功能和稳定性验收。
-- 下方最新候选包已于 17:18 部署，SHA-256 为 7E8DCBFEC9084EB58B3E91CA15DAC654587889E877976EA1E9FD36E65B132972。新备份目录为 `C:/Users/17290/AppData/Roaming/Playnite/ModularShell-backups/library-20260906-171809-cec2ec870ba64bdbb869a5a3058e8f69`。
+- 下方最新候选包已于 17:18 部署，SHA-256 为 7E8DCBFEC9084EB58B3E91CA15DAC654587889E877976EA1E9FD36E65B132972。新备份目录为 `%USERPROFILE%/AppData/Roaming/Playnite/ModularShell-backups/library-20260906-171809-cec2ec870ba64bdbb869a5a3058e8f69`。
 - Steam 官方商店接口已恢复，十款游戏的额外背景下载完成。原脚本没有识别新 `hls_h264` 字段，现已实现未加密 VOD 分片缓存、音视频本地合并及原子发布；限定官方 HTTPS 域、总大小 128 MiB、时长十分钟、分片数量和 ffmpeg 超时。素材不随主题再分发。
 - 素材脚本四项验证通过：自动合并去重、人工锁定保留、地址边界、加密清单拒绝且不发布半成品。真实十款预告下载与转换正在执行，尚未代表全数完成或界面播放验收通过。
 - 17:21 经 Playnite 真实请求启动用户指定的 Slay the Spire 2。Steam 停留云同步后明确弹出无法同步、可能丢失进度提示；取消启动并关闭 Playnite 等待页，实机返回原 Slay the Spire 2 详情。未选择“仍然进行游戏”，未验证运行后退出返回。
@@ -53,7 +53,7 @@
 - 当前检测：活动 Mi Monitor；AMD RX 6800 XT 输出 3840×2160、59 Hz（约60 Hz）。此采样不证明120 Hz支持或目标电视最终验收。
 
 最近安装包 SHA-256：76C6CCF8844EA585F26AC4911E37DC4D28D45A52E61789B06F165FB2DA37E2EB。
-备份：C:/Users/17290/AppData/Roaming/Playnite/ModularShell-backups/library-20260906-134022-91afe27fc93d4cd49b39847c6ce4d2b6。
+备份：%USERPROFILE%/AppData/Roaming/Playnite/ModularShell-backups/library-20260906-134022-91afe27fc93d4cd49b39847c6ce4d2b6。
 
 ## 最新候选包（已构建，尚未再次部署）
 

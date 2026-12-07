@@ -1,7 +1,7 @@
 /* 本地输入适配：保留 Emby DOM、路由和播放器，只增加焦点样式与按需键盘。 */
 (() => {
     'use strict';
-    if (location.origin !== 'https://emby_strm-home.172906573.xyz:28443') return;
+    if (window.top !== window || location.origin !== '__SHELL_ORIGIN__') return;
     // 保留浏览器原生输入给本地桥；Emby 自己的轮询不可再次消费同一按键。
     const readGamepads = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [];
     try { Object.defineProperty(navigator, 'getGamepads', { value: () => [], configurable: true }); } catch (_) { /* 不支持时仍由宿主负责输入。 */ }

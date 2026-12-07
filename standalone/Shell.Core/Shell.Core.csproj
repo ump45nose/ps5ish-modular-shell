@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Shell.Core</AssemblyName>
+    <RootNamespace>ModularShell</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Shell.Contracts\Shell.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\Core.cs" Link="Core.cs" />
+    <Compile Include="..\..\src\ModuleLoader.cs" Link="ModuleLoader.cs" />
+    <Compile Include="..\..\src\MediaPreview.cs" Link="MediaPreview.cs" />
+    <Compile Include="..\..\src\MusicPreview.cs" Link="MusicPreview.cs" />
+  </ItemGroup>
+</Project>

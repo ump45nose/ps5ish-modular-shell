@@ -1,0 +1,10 @@
+{
+    "id":  "ytdlp-trailer",
+    "name":  "yt-dlp 4K 预告片",
+    "capabilities":  [
+                         "trailer_4k"
+                     ],
+    "description":  "通过本机 yt-dlp 获取 4K 官方预告片并缓存到本地",
+    "requiresApiKey":  false,
+    "version":  "1.0.0"
+}

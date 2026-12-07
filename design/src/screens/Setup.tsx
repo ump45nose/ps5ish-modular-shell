@@ -132,7 +132,7 @@ export function Setup({ nav }: { nav: Nav }) {
         <motion.div key={id} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.3, ease: [0.2, 0.7, 0.2, 1] }} className="absolute bottom-[130px] left-[540px] right-[96px] top-[110px]">
           <div className="flex items-center gap-4 text-[18px] text-white/55"><Icon size={24} /> 第 {step + 1} 步，共 {STEPS.length} 步</div>
           <div className="mt-3 text-[50px] font-semibold leading-tight">
-            {{ welcome: "欢迎使用 Modular Shell", pad: "连接手柄", display: "显示设置", audio: "声音输出", network: "网络", platforms: "连接游戏平台", scan: "查找你的游戏", user: "创建你的用户", theme: "选择主题", done: "一切就绪" }[id]}
+            {{ welcome: "欢迎使用 SOFALUD", pad: "连接手柄", display: "显示设置", audio: "声音输出", network: "网络", platforms: "连接游戏平台", scan: "查找你的游戏", user: "创建你的用户", theme: "选择主题", done: "一切就绪" }[id]}
           </div>
           <div className="mt-3 max-w-[900px] text-[20px] leading-relaxed text-white/60">
             {{

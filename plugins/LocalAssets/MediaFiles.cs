@@ -7,7 +7,12 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+#if NET8_0_OR_GREATER
+using System.Text.Encodings.Web;
+using System.Text.Json;
+#else
 using System.Web.Script.Serialization;
+#endif
 
 namespace LocalAssets
 {
@@ -23,8 +28,69 @@ namespace LocalAssets
     /// <summary>JSON与固定工具调用；仅操作调用者明确提供的缓存或源路径。</summary>
     public static class MediaFiles
     {
+#if NET8_0_OR_GREATER
+        /// <summary>基于 System.Text.Json 的有界 JSON 编解码器，保持与旧版字典/数组及公开字段语义一致。</summary>
+        internal sealed class JsonCodec
+        {
+            private const int MaxLength = 16 * 1024 * 1024;
+            private static readonly JsonSerializerOptions Options = new JsonSerializerOptions
+            {
+                IncludeFields = true,
+                PropertyNameCaseInsensitive = true,
+                MaxDepth = 80,
+                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+            };
+            private static readonly JsonDocumentOptions DocumentOptions = new JsonDocumentOptions { MaxDepth = 80 };
+
+            public T Deserialize<T>(string input)
+            {
+                if (input == null) throw new ArgumentNullException(nameof(input));
+                if (input.Length > MaxLength) throw new InvalidDataException("JSON 超过安全长度限制");
+                return JsonSerializer.Deserialize<T>(input, Options);
+            }
+
+            public object DeserializeObject(string input)
+            {
+                if (input == null) throw new ArgumentNullException(nameof(input));
+                if (input.Length > MaxLength) throw new InvalidDataException("JSON 超过安全长度限制");
+                using (var document = JsonDocument.Parse(input, DocumentOptions))
+                    return ConvertElement(document.RootElement);
+            }
+
+            public string Serialize(object value)
+            {
+                return JsonSerializer.Serialize(value, typeof(object), Options);
+            }
+
+            private static object ConvertElement(JsonElement element)
+            {
+                switch (element.ValueKind)
+                {
+                    case JsonValueKind.Object:
+                        var map = new Dictionary<string, object>(StringComparer.Ordinal);
+                        foreach (var prop in element.EnumerateObject()) map[prop.Name] = ConvertElement(prop.Value);
+                        return map;
+                    case JsonValueKind.Array:
+                        var list = new List<object>();
+                        foreach (var item in element.EnumerateArray()) list.Add(ConvertElement(item));
+                        return list.ToArray();
+                    case JsonValueKind.String: return element.GetString();
+                    case JsonValueKind.True: return true;
+                    case JsonValueKind.False: return false;
+                    case JsonValueKind.Number:
+                        if (element.TryGetInt32(out int i32)) return i32;
+                        if (element.TryGetInt64(out long i64)) return i64;
+                        return element.GetDouble();
+                    default: return null;
+                }
+            }
+        }
+        /// <summary>构造有界JSON解析器，避免读取任意巨大网络清单。</summary>
+        internal static JsonCodec Json(){return new JsonCodec();}
+#else
         /// <summary>构造有界JSON解析器，避免读取任意巨大网络清单。</summary>
         internal static JavaScriptSerializer Json(){return new JavaScriptSerializer {MaxJsonLength=16*1024*1024,RecursionLimit=80};}
+#endif
         /// <summary>缺文件返回缺省值，损坏文件必须由上层记录故障。</summary>
         internal static T Read<T>(string path,T fallback){return File.Exists(path)?Json().Deserialize<T>(File.ReadAllText(path)):fallback;}
         /// <summary>单写入者提交索引，失败保持原文件与备份。</summary>
@@ -93,7 +159,11 @@ namespace LocalAssets
             token.ThrowIfCancellationRequested();if(!File.Exists(path))throw new FileNotFoundException("素材文件不存在");
             var info=new FileInfo(path);var record=new MediaRecord {path=Path.GetFullPath(path),kind=kind,bytes=info.Length,checkedTicks=DateTime.UtcNow.Ticks,status="accepted"};
             if(kind=="background"||kind=="logo"){
+#if NET8_0_OR_GREATER
+                using(var stream=File.OpenRead(path)){ProbeImageSize(stream,out record.width,out record.height);}
+#else
                 using(var stream=File.OpenRead(path))using(var image=System.Drawing.Image.FromStream(stream,false,true)){record.width=image.Width;record.height=image.Height;}
+#endif
                 if(kind=="background"&&BackgroundRank(record.width,record.height)==0)record.status="low_quality";
             }else{
                 var data=Json().DeserializeObject(Run(Path.Combine(tools,"ffprobe.exe"),new[]{"-v","error","-show_streams","-show_format","-of","json",path},token,30000));
@@ -106,5 +176,155 @@ namespace LocalAssets
             }
             record.sha256=Hash(path);return record;
         }
+#if NET8_0_OR_GREATER
+        /// <summary>纯 C# 解析 PNG、JPEG、BMP、WebP（VP8/VP8L/VP8X）文件头尺寸，损坏或不支持时抛出异常。</summary>
+        internal static void ProbeImageSize(Stream stream, out int width, out int height)
+        {
+            byte[] header = new byte[12];
+            int headRead = ReadUpTo(stream, header, 0, header.Length);
+            if (headRead < 2) throw new InvalidDataException("图像文件过短");
+
+            // PNG: 89 50 4E 47 0D 0A 1A 0A + IHDR
+            if (headRead >= 8 && header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47
+                && header[4] == 0x0D && header[5] == 0x0A && header[6] == 0x1A && header[7] == 0x0A)
+            {
+                byte[] buf = new byte[24];
+                Buffer.BlockCopy(header, 0, buf, 0, headRead);
+                if (!ReadExact(stream, buf, headRead, 24 - headRead)) throw new InvalidDataException("PNG 文件头不完整");
+                uint chunkLen = ReadUInt32BE(buf, 8);
+                if (chunkLen < 13 || buf[12] != 0x49 || buf[13] != 0x48 || buf[14] != 0x44 || buf[15] != 0x52)
+                    throw new InvalidDataException("PNG 缺少有效 IHDR 块");
+                uint w = ReadUInt32BE(buf, 16), h = ReadUInt32BE(buf, 20);
+                if (w == 0 || h == 0 || w > int.MaxValue || h > int.MaxValue) throw new InvalidDataException("PNG 尺寸无效");
+                width = (int)w; height = (int)h;
+                return;
+            }
+
+            // BMP: 'B' 'M'
+            if (header[0] == 0x42 && header[1] == 0x4D)
+            {
+                byte[] buf = new byte[26];
+                Buffer.BlockCopy(header, 0, buf, 0, headRead);
+                if (!ReadExact(stream, buf, headRead, 26 - headRead)) throw new InvalidDataException("BMP 文件头不完整");
+                uint dibSize = ReadUInt32LE(buf, 14);
+                if (dibSize == 12)
+                {
+                    width = ReadUInt16LE(buf, 18);
+                    height = ReadUInt16LE(buf, 20);
+                }
+                else if (dibSize >= 40)
+                {
+                    int rawW = unchecked((int)ReadUInt32LE(buf, 18));
+                    int rawH = unchecked((int)ReadUInt32LE(buf, 22));
+                    if (rawW <= 0 || rawH == 0 || rawH == int.MinValue) throw new InvalidDataException("BMP 尺寸无效");
+                    width = rawW;
+                    height = Math.Abs(rawH);
+                }
+                else throw new InvalidDataException("不支持的 BMP 头格式");
+                if (width <= 0 || height <= 0) throw new InvalidDataException("BMP 尺寸无效");
+                return;
+            }
+
+            // JPEG: FF D8
+            if (header[0] == 0xFF && header[1] == 0xD8)
+            {
+                stream.Position = 2;
+                byte[] lenBuf = new byte[2];
+                byte[] sofBuf = new byte[5];
+                while (true)
+                {
+                    int b = stream.ReadByte();
+                    if (b < 0) throw new InvalidDataException("JPEG 提前结束，未找到帧头");
+                    if (b != 0xFF) throw new InvalidDataException("JPEG 标记格式无效");
+                    while (b == 0xFF)
+                    {
+                        b = stream.ReadByte();
+                        if (b < 0) throw new InvalidDataException("JPEG 标记截断");
+                    }
+                    if (b == 0xD9 || b == 0xDA) throw new InvalidDataException("JPEG 未包含有效尺寸帧");
+                    if (b == 0x00 || b == 0x01 || (b >= 0xD0 && b <= 0xD8)) continue;
+                    if (!ReadExact(stream, lenBuf, 0, 2)) throw new InvalidDataException("JPEG 段长度截断");
+                    int segLen = (lenBuf[0] << 8) | lenBuf[1];
+                    if (segLen < 2) throw new InvalidDataException("JPEG 段长度无效");
+                    bool isSof = b >= 0xC0 && b <= 0xCF && b != 0xC4 && b != 0xC8 && b != 0xCC;
+                    if (isSof)
+                    {
+                        if (segLen < 7 || !ReadExact(stream, sofBuf, 0, 5)) throw new InvalidDataException("JPEG SOF 段不完整");
+                        height = (sofBuf[1] << 8) | sofBuf[2];
+                        width = (sofBuf[3] << 8) | sofBuf[4];
+                        if (width <= 0 || height <= 0) throw new InvalidDataException("JPEG 尺寸无效");
+                        return;
+                    }
+                    long next = stream.Position + (segLen - 2);
+                    if (next > stream.Length) throw new InvalidDataException("JPEG 段越界");
+                    stream.Position = next;
+                }
+            }
+
+            // WebP: RIFF....WEBP
+            if (headRead == 12 && header[0] == (byte)'R' && header[1] == (byte)'I' && header[2] == (byte)'F' && header[3] == (byte)'F'
+                && header[8] == (byte)'W' && header[9] == (byte)'E' && header[10] == (byte)'B' && header[11] == (byte)'P')
+            {
+                byte[] chunk = new byte[8];
+                if (!ReadExact(stream, chunk, 0, 8)) throw new InvalidDataException("WebP 块头不完整");
+                uint chunkSize = ReadUInt32LE(chunk, 4);
+                string fourCc = Encoding.ASCII.GetString(chunk, 0, 4);
+                if (fourCc == "VP8 ")
+                {
+                    if (chunkSize < 10) throw new InvalidDataException("WebP VP8 块长度无效");
+                    byte[] p = new byte[10];
+                    if (!ReadExact(stream, p, 0, 10)) throw new InvalidDataException("WebP VP8 数据不完整");
+                    if ((p[0] & 1) != 0 || p[3] != 0x9D || p[4] != 0x01 || p[5] != 0x2A)
+                        throw new InvalidDataException("WebP VP8 关键帧签名无效");
+                    width = (p[6] | (p[7] << 8)) & 0x3FFF;
+                    height = (p[8] | (p[9] << 8)) & 0x3FFF;
+                }
+                else if (fourCc == "VP8L")
+                {
+                    if (chunkSize < 5) throw new InvalidDataException("WebP VP8L 块长度无效");
+                    byte[] p = new byte[5];
+                    if (!ReadExact(stream, p, 0, 5)) throw new InvalidDataException("WebP VP8L 数据不完整");
+                    if (p[0] != 0x2F) throw new InvalidDataException("WebP VP8L 签名无效");
+                    uint bits = (uint)(p[1] | (p[2] << 8) | (p[3] << 16) | (p[4] << 24));
+                    width = (int)(bits & 0x3FFF) + 1;
+                    height = (int)((bits >> 14) & 0x3FFF) + 1;
+                }
+                else if (fourCc == "VP8X")
+                {
+                    if (chunkSize < 10) throw new InvalidDataException("WebP VP8X 块长度无效");
+                    byte[] p = new byte[10];
+                    if (!ReadExact(stream, p, 0, 10)) throw new InvalidDataException("WebP VP8X 数据不完整");
+                    width = (p[4] | (p[5] << 8) | (p[6] << 16)) + 1;
+                    height = (p[7] | (p[8] << 8) | (p[9] << 16)) + 1;
+                }
+                else throw new InvalidDataException("不支持的 WebP 块类型：" + fourCc);
+                if (width <= 0 || height <= 0) throw new InvalidDataException("WebP 尺寸无效");
+                return;
+            }
+
+            throw new InvalidDataException("不支持或损坏的图像文件");
+        }
+
+        private static int ReadUpTo(Stream stream, byte[] buffer, int offset, int count)
+        {
+            int total = 0;
+            while (total < count)
+            {
+                int read = stream.Read(buffer, offset + total, count - total);
+                if (read <= 0) break;
+                total += read;
+            }
+            return total;
+        }
+
+        private static bool ReadExact(Stream stream, byte[] buffer, int offset, int count)
+        {
+            return ReadUpTo(stream, buffer, offset, count) == count;
+        }
+
+        private static uint ReadUInt32BE(byte[] b, int o) { return ((uint)b[o] << 24) | ((uint)b[o + 1] << 16) | ((uint)b[o + 2] << 8) | b[o + 3]; }
+        private static uint ReadUInt32LE(byte[] b, int o) { return b[o] | ((uint)b[o + 1] << 8) | ((uint)b[o + 2] << 16) | ((uint)b[o + 3] << 24); }
+        private static int ReadUInt16LE(byte[] b, int o) { return b[o] | (b[o + 1] << 8); }
+#endif
     }
 }

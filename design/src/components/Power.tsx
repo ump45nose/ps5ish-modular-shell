@@ -90,7 +90,7 @@ export function PowerOverlay({ nav }: { nav: Nav }) {
       {p === "desktop" ? (
         <div className="absolute inset-0" style={{ background: "radial-gradient(120% 100% at 30% 20%, #1e3a6e, #0a1630 60%, #050b18)" }}>
           <div className="absolute left-8 top-8 flex w-[92px] flex-col items-center gap-2 text-center text-[13px]">
-            <span className="flex h-[56px] w-[56px] items-center justify-center rounded-[12px] bg-white/15">◈</span>返回 Modular Shell
+            <span className="flex h-[56px] w-[56px] items-center justify-center rounded-[12px] bg-white/15">◈</span>返回 SOFALUD
           </div>
           <div className="absolute inset-x-0 bottom-0 h-[48px] bg-black/50 backdrop-blur" />
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[18px] bg-black/50 px-8 py-6 text-center backdrop-blur">
@@ -114,8 +114,8 @@ export function PowerOverlay({ nav }: { nav: Nav }) {
               </motion.div>
             )}
             {stage === "wake" && (
-              <motion.div key="w" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="absolute inset-0 flex items-center justify-center text-[36px] font-light tracking-[0.4em]">
-                MODULAR SHELL
+              <motion.div key="w" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="absolute inset-0 flex items-center justify-center pl-[0.4em] text-[36px] font-light tracking-[0.4em]">
+                SOFALUD
               </motion.div>
             )}
           </AnimatePresence>

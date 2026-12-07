@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <AssemblyName>Emby</AssemblyName>
+    <RootNamespace>EmbyBrowser</RootNamespace>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3650.58" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shell.Contracts\Shell.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\plugins\Emby\Browser.cs" Link="Browser.cs" />
+    <Compile Include="..\..\..\plugins\Emby\Client.cs" Link="Client.cs" />
+    <Compile Include="..\..\..\plugins\Emby\Configuration.cs" Link="Configuration.cs" />
+    <Compile Include="..\..\..\plugins\Emby\Playback.cs" Link="Playback.cs" />
+    <Compile Include="..\..\..\plugins\Emby\PreviewAssets.cs" Link="PreviewAssets.cs" />
+    <Compile Include="..\..\..\plugins\Emby\StreamRelay.cs" Link="StreamRelay.cs" />
+    <Compile Include="..\..\..\plugins\Emby\WebLibrary.cs" Link="WebLibrary.cs" />
+    <EmbeddedResource Include="..\..\..\plugins\Emby\controller.js" LogicalName="Controller.js" />
+    <None Include="..\..\..\plugins\Emby\plugin.json" Link="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

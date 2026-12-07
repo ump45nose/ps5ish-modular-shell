@@ -36,5 +36,5 @@
 - 安装包：`artifacts/ModularShell-0.8.0.pext`
 - SHA256：`5BADCA69EF57AAD238A0772E4F3410A7ED0E9056CCA6D18AEED1A313B1D9B260`
 - 安装校验：690 个扩展文件、46 个主题文件，回执 `artifacts/installation-receipt.json`。
-- 最终安装前备份：`C:\Users\17290\AppData\Roaming\Playnite\ModularShell-backups\library-20260907-144156-689b2a71b5844bfe8fb075c92ff0b3ff`。
+- 最终安装前备份：`%USERPROFILE%\AppData\Roaming\Playnite\ModularShell-backups\library-20260907-144156-689b2a71b5844bfe8fb075c92ff0b3ff`。
 - 部署日志：`artifacts/deploy-style-reset-20260907.log`。备份保留原目录，恢复时先正常退出 Playnite，按回执对应 shell/theme 目标恢复，禁止在运行时覆盖程序集。

@@ -20,6 +20,25 @@ namespace AchievementAdapter
         /// <summary>只展示来源实际提供的等级、日期及百分比，不按稀有度发明奖杯。</summary>
         public static TrophyCard Read(object row,bool reveal)
         {
+            var direct=row as TrophyItemData;
+            if(direct!=null)
+            {
+                bool directUnlocked=direct.Unlocked;
+                bool directMasked=!directUnlocked&&!reveal&&direct.Hidden;
+                string directTier=direct.Tier;
+                var card=new TrophyCard{Key=!String.IsNullOrWhiteSpace(direct.ApiName)?direct.ApiName:direct.Name,Unlocked=directUnlocked,Masked=directMasked,Title=directMasked?"隐藏奖杯":direct.Name,Description=directMasked?"此奖杯的内容尚未公开。":direct.Description,State=directUnlocked?"已获得":"尚未解锁",Tier=TierLabel(directTier),Metal=TrophySummary.MetalBrush(TierColor(directTier))};
+                if(String.IsNullOrWhiteSpace(card.Key))card.Key=card.Title;
+                if(directUnlocked&&direct.UnlockTimeUtc.HasValue&&direct.UnlockTimeUtc.Value.Year>1970)
+                {
+                    var utc=direct.UnlockTimeUtc.Value.Kind==DateTimeKind.Unspecified?DateTime.SpecifyKind(direct.UnlockTimeUtc.Value,DateTimeKind.Utc):direct.UnlockTimeUtc.Value;
+                    card.UnlockInfo=utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+                }
+                if(!directMasked&&direct.GlobalPercent.HasValue&&!Double.IsNaN(direct.GlobalPercent.Value)&&!Double.IsInfinity(direct.GlobalPercent.Value)&&direct.GlobalPercent.Value>=0&&direct.GlobalPercent.Value<=100)
+                    card.RarityInfo=direct.GlobalPercent.Value.ToString("0.0")+"% 玩家获得";
+                if(!directMasked&&!String.IsNullOrWhiteSpace(direct.IconUrl))
+                    card.Image=LoadIcon(direct.IconUrl);
+                return card;
+            }
             bool unlocked=Object.Equals(TrophySnapshot.Property(row,"Unlocked"),true);
             bool masked=!unlocked&&!reveal&&!Object.Equals(TrophySnapshot.Property(row,"Hidden"),false);
             string tier=Convert.ToString(TrophySnapshot.Property(row,"TrophyType"));
@@ -35,8 +54,40 @@ namespace AchievementAdapter
             object rarity=TrophySnapshot.Property(row,"GlobalPercentUnlocked")??TrophySnapshot.Property(row,"GlobalPercent");double percent;
             if(!masked&&rarity!=null&&Double.TryParse(Convert.ToString(rarity),out percent)&&percent>=0&&percent<=100)result.RarityInfo=percent.ToString("0.0")+"% 玩家获得";
             var path=masked?null:Convert.ToString(TrophySnapshot.Property(row,"Icon"));
-            try{if(!String.IsNullOrWhiteSpace(path)&&System.IO.File.Exists(path)){var image=new BitmapImage();image.BeginInit();image.UriSource=new Uri(System.IO.Path.GetFullPath(path));image.CacheOption=BitmapCacheOption.OnLoad;image.DecodePixelWidth=240;image.EndInit();image.Freeze();result.Image=image;}}catch{}
+            if(!String.IsNullOrWhiteSpace(path))result.Image=LoadIcon(path);
             return result;
+        }
+        /// <summary>支持本地文件与 http/https 远端图标按需加载，不阻断界面。</summary>
+        private static ImageSource LoadIcon(string path)
+        {
+            if(String.IsNullOrWhiteSpace(path))return null;
+            try
+            {
+                Uri uri;
+                if(Uri.TryCreate(path,UriKind.Absolute,out uri)&&(uri.Scheme==Uri.UriSchemeHttp||uri.Scheme==Uri.UriSchemeHttps))
+                {
+                    var remote=new BitmapImage();
+                    remote.BeginInit();
+                    remote.UriSource=uri;
+                    remote.CacheOption=BitmapCacheOption.OnDemand;
+                    remote.DecodePixelWidth=240;
+                    remote.EndInit();
+                    return remote;
+                }
+                if(System.IO.File.Exists(path))
+                {
+                    var image=new BitmapImage();
+                    image.BeginInit();
+                    image.UriSource=new Uri(System.IO.Path.GetFullPath(path));
+                    image.CacheOption=BitmapCacheOption.OnLoad;
+                    image.DecodePixelWidth=240;
+                    image.EndInit();
+                    image.Freeze();
+                    return image;
+                }
+            }
+            catch{}
+            return null;
         }
         /// <summary>未知等级保留提供者文字，不设定推测阈值。</summary>
         private static string TierLabel(string tier){switch((tier??"").ToLowerInvariant()){case "common":return "稀有度 · 普通";case "uncommon":return "稀有度 · 少见";case "rare":return "稀有度 · 稀有";case "ultrarare":return "稀有度 · 极稀有";case "gold":return "金奖杯";case "silver":return "银奖杯";case "bronze":return "铜奖杯";case "platinum":return "白金奖杯";default:return String.IsNullOrWhiteSpace(tier)?"未分级奖杯":tier;}}
@@ -57,10 +108,13 @@ namespace AchievementAdapter
         private Style baseItemStyle;
         private const string Header="xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'";
         /// <summary>摘要、工具栏、虚拟列表和说明分行，单项详情覆盖同一视口。</summary>
-        public TrophyDetails(FrameworkElement source,string gameId)
+        public TrophyDetails(FrameworkElement source,string gameId):this(new TrophySummary(source,gameId,true)){}
+        /// <summary>独立模式直接消费 ITrophyDataProvider，复用完全一致的摘要、双模板列表与手柄输入。</summary>
+        public TrophyDetails(ITrophyDataProvider provider,GameItem item):this(new TrophySummary(provider,item,true)){}
+        private TrophyDetails(TrophySummary summaryControl)
         {
             Margin=new Thickness(14,0,14,0);RowDefinitions.Add(new RowDefinition{Height=new GridLength(150)});RowDefinitions.Add(new RowDefinition{Height=new GridLength(50)});RowDefinitions.Add(new RowDefinition());RowDefinitions.Add(new RowDefinition{Height=new GridLength(65)});
-            summary=new TrophySummary(source,gameId,true){Width=570,HorizontalAlignment=HorizontalAlignment.Left,Background=Brushes.Transparent};Children.Add(summary);
+            summary=summaryControl;summary.Width=570;summary.HorizontalAlignment=HorizontalAlignment.Left;summary.Background=Brushes.Transparent;Children.Add(summary);
             var controls=new StackPanel{Orientation=Orientation.Horizontal};Grid.SetRow(controls,1);Children.Add(controls);
             Button sort=null;sort=ActionButton("排序：游戏默认",()=>{unlockedFirst=!unlockedFirst;sort.Content=unlockedFirst?"排序：已获得优先":"排序：游戏默认";Refresh();});controls.Children.Add(sort);
             reveal=ActionButton("显示隐藏内容",()=>{showHidden=!showHidden;reveal.Content=showHidden?"隐藏剧透内容":"显示隐藏内容";Refresh();});controls.Children.Add(reveal);

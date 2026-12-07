@@ -30,7 +30,7 @@
 
 最终包 SHA-256：`574EF018CABD0B782F47B841CB7FB9DD1CFD2BC9EF3BAFB5771308A5771E3ED7`。
 
-回退备份：`C:/Users/17290/AppData/Roaming/Playnite/ModularShell-backups/library-20260907-140606-e595f51254ac41e89b1017610965dad4`；完整安装回执 `artifacts/installation-receipt.json`。
+回退备份：`%USERPROFILE%/AppData/Roaming/Playnite/ModularShell-backups/library-20260907-140606-e595f51254ac41e89b1017610965dad4`；完整安装回执 `artifacts/installation-receipt.json`。
 
 ## 保留的验收边界
 

@@ -16,6 +16,8 @@ namespace ModularShell.PlayniteIntegration
     {
         private Grid libraryPage, keyboardPage;
         private Grid homeGrid;
+        private int homeGamesRow;
+        private bool isCinemaLayout;
         private ItemsPanelTemplate homePanel;
         private TextBlock libraryCount;
         private TextBox searchBox;
@@ -81,9 +83,11 @@ namespace ModularShell.PlayniteIntegration
         /// <summary>安装窗口级输入过滤，独立模拟窗口不改变键盘路径。</summary>
         private void AttachInputWindow()
         {
+#if !STANDALONE
             if(!(source is PlayniteSource)||ownerWindow==null||inputWindow!=null)return;
             inputWindow=PresentationSource.FromVisual(ownerWindow) as HwndSource;
             if(inputWindow!=null)inputWindow.AddHook(FilterNavigationMessage);
+#endif
         }
         /// <summary>卸载后撤销过滤，不影响 Playnite 的其他视图。</summary>
         private void DetachInputWindow(){if(inputWindow!=null){inputWindow.RemoveHook(FilterNavigationMessage);inputWindow=null;}}
@@ -117,7 +121,8 @@ namespace ModularShell.PlayniteIntegration
         /// <summary>建立真实库页及搜索键盘；旧主题仍通过通用插槽获得完整功能。</summary>
         private void InitializeLibrary()
         {
-            homeGrid=(Grid)games.Parent; homePanel=new ItemsPanelTemplate(new FrameworkElementFactory(typeof(HomeCarouselPanel)));
+            homeGrid=(Grid)games.Parent; homeGamesRow=Grid.GetRow(games); isCinemaLayout=homeGamesRow==2;
+            homePanel=isCinemaLayout?games.ItemsPanel:new ItemsPanelTemplate(new FrameworkElementFactory(typeof(HomeCarouselPanel)));
             filter=navigation.filter??"全部";platform=navigation.platform??"所有平台";sortByName=navigation.sortByName;
             libraryScrollOffset=Double.IsNaN(navigation.scrollOffset)||Double.IsInfinity(navigation.scrollOffset)?0:Math.Max(0,navigation.scrollOffset);
             games.AddHandler(ScrollViewer.ScrollChangedEvent,new ScrollChangedEventHandler((s,e)=>{if(showAll&&!restoringScroll)libraryScrollOffset=e.VerticalOffset;}));
@@ -153,14 +158,14 @@ namespace ModularShell.PlayniteIntegration
             libraryCount=new TextBlock {Foreground=Brushes.LightGray,FontSize=12,Margin=new Thickness(70,10,66,6)};Grid.SetRow(libraryCount,4);libraryPage.Children.Add(libraryCount);
             var root=(Panel)layout;root.Children.Insert(root.Children.IndexOf(contextPage),libraryPage);
             keyboardPage=new Grid {Background=new SolidColorBrush(Color.FromArgb(248,20,24,33)),Visibility=Visibility.Collapsed};root.Children.Add(keyboardPage);
-            summarySlot=new ContentControl {Width=270,MaxHeight=175,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,100,105)};
+            summarySlot=new ContentControl {Width=270,MaxHeight=175,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=isCinemaLayout?VerticalAlignment.Top:VerticalAlignment.Bottom,Margin=isCinemaLayout?new Thickness(0,118,56,0):new Thickness(0,0,100,105)};
             root.Children.Insert(root.Children.IndexOf(homeGrid)+1,summarySlot);
-            gameLogo=new Image {Width=300,Height=142,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(112,0,0,208),IsHitTestVisible=false};
+            gameLogo=new Image {Width=isCinemaLayout?280:300,Height=isCinemaLayout?118:142,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=isCinemaLayout?VerticalAlignment.Top:VerticalAlignment.Bottom,Margin=isCinemaLayout?new Thickness(53,118,0,0):new Thickness(112,0,0,208),IsHitTestVisible=false};
             // 深色透明 Logo 加浅色柔光以便辨认，不改变原素材。
             gameLogo.Effect=new System.Windows.Media.Effects.DropShadowEffect {Color=Colors.White,BlurRadius=14,ShadowDepth=0,Opacity=.6};
             root.Children.Insert(root.Children.IndexOf(homeGrid)+1,gameLogo);
             // 无 Logo 使用同一区域的游戏名称回退，首页主体不会只剩操作按钮。
-            logoFallback=new TextBlock {Width=340,MaxHeight=140,FontSize=32,FontWeight=FontWeights.Light,Foreground=Brushes.White,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(112,0,0,230),IsHitTestVisible=false};
+            logoFallback=new TextBlock {Width=340,MaxHeight=140,FontSize=32,FontWeight=FontWeights.Light,Foreground=Brushes.White,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(112,0,0,230),IsHitTestVisible=false,Visibility=isCinemaLayout?Visibility.Collapsed:Visibility.Visible};
             root.Children.Insert(root.Children.IndexOf(homeGrid)+1,logoFallback);
             Panel.SetZIndex(libraryPage,1);Panel.SetZIndex((UIElement)layout.FindName("DetailsPage"),2);Panel.SetZIndex((UIElement)layout.FindName("SettingsPage"),2);Panel.SetZIndex(contextPage,3);Panel.SetZIndex(keyboardPage,4);
             var detailStack=(Panel)((Button)layout.FindName("BackDetails")).Parent;
@@ -227,14 +232,14 @@ namespace ModularShell.PlayniteIntegration
             }
             else
             {
-                games.ItemsPanel=homePanel;games.Padding=new Thickness(0);games.Margin=new Thickness(0);Grid.SetRow(games,1);homeGrid.Children.Add(games);
+                games.ItemsPanel=homePanel;games.Padding=new Thickness(0);games.Margin=new Thickness(0);Grid.SetRow(games,homeGamesRow);homeGrid.Children.Add(games);
                 ScrollViewer.SetVerticalScrollBarVisibility(games,ScrollBarVisibility.Disabled);
             }
             libraryPage.Visibility=all?Visibility.Visible:Visibility.Collapsed;RefreshPageBackground();
             ThemePacks.Reveal(all?(UIElement)libraryPage:homeGrid,layout,"PageFadeMs",settings.reducedMotion,1);
             homeGrid.Visibility=all?Visibility.Collapsed:Visibility.Visible;
             summarySlot.Visibility=gameLogo.Visibility=all?Visibility.Collapsed:Visibility.Visible;
-            logoFallback.Visibility=all||gameLogo.Source!=null?Visibility.Collapsed:Visibility.Visible;
+            logoFallback.Visibility=isCinemaLayout||all||gameLogo.Source!=null?Visibility.Collapsed:Visibility.Visible;
         }
 
         /// <summary>查询只过滤展示快照，不改用户隐藏状态或安装状态。</summary>
@@ -358,7 +363,11 @@ namespace ModularShell.PlayniteIntegration
         private void SaveNavigation()
         {
             var card=games.SelectedItem as GameCard;
+#if STANDALONE
+            try{new NavigationPreference {provider=card==null?"standalone":card.Item.Provider,sourceInstance=card==null?"local":card.Item.SourceInstance,itemId=card==null?selectedId:card.Item.ItemId,showAll=showAll,filter=filter,platform=platform,query=searchBox.Text,sortByName=sortByName,scrollOffset=libraryScrollOffset}.Save(dataRoot);}catch{}
+#else
             try{new NavigationPreference {provider=card==null?"playnite":card.Item.Provider,sourceInstance=card==null?"local":card.Item.SourceInstance,itemId=card==null?selectedId:card.Item.ItemId,showAll=showAll,filter=filter,platform=platform,query=searchBox.Text,sortByName=sortByName,scrollOffset=libraryScrollOffset}.Save(dataRoot);}catch{}
+#endif
         }
     }
 }

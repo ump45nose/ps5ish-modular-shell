@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>Shell.Standalone.App</AssemblyName>
+    <RootNamespace>ModularShell.Standalone</RootNamespace>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <DefineConstants>$(DefineConstants);STANDALONE</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.IO.Pipes.AccessControl" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Shell.Contracts\Shell.Contracts.csproj" />
+    <ProjectReference Include="..\Shell.Core\Shell.Core.csproj" />
+    <ProjectReference Include="..\Shell.Standalone.Core\Shell.Standalone.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\themes\layout.ps5ish.xaml" LogicalName="SafeLayout.xaml" />
+    <EmbeddedResource Include="..\..\themes\components.controls.xaml" LogicalName="SafeComponents.xaml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="StartupOptions.cs" />
+    <Compile Include="StandaloneSettings.cs" />
+    <Compile Include="WindowsPlatform.cs" />
+    <Compile Include="App.cs" />
+    <Compile Include="SdlGamepadHost.cs" />
+    <Compile Include="StandaloneWindow.cs" />
+    <Compile Include="..\..\src\Playnite\Atmosphere.cs" Link="SharedUi\Atmosphere.cs" />
+    <Compile Include="..\..\src\Playnite\AutomaticAssets.cs" Link="SharedUi\AutomaticAssets.cs" />
+    <Compile Include="..\..\src\Playnite\ControllerInput.cs" Link="SharedUi\ControllerInput.cs" />
+    <Compile Include="..\..\src\Playnite\ExperienceSettings.cs" Link="SharedUi\ExperienceSettings.cs" />
+    <Compile Include="..\..\src\Playnite\GameCard.cs" Link="SharedUi\GameCard.cs" />
+    <Compile Include="..\..\src\Playnite\GameGridPanel.cs" Link="SharedUi\GameGridPanel.cs" />
+    <Compile Include="..\..\src\Playnite\GameLibrary.cs" Link="SharedUi\GameLibrary.cs" />
+    <Compile Include="..\..\src\Playnite\HomeCarouselPanel.cs" Link="SharedUi\HomeCarouselPanel.cs" />
+    <Compile Include="..\..\src\Playnite\MediaHub.cs" Link="SharedUi\MediaHub.cs" />
+    <Compile Include="..\..\src\Playnite\NavigationPreference.cs" Link="SharedUi\NavigationPreference.cs" />
+    <Compile Include="..\..\src\Playnite\NotificationAudio.cs" Link="SharedUi\NotificationAudio.cs" />
+    <Compile Include="..\..\src\Playnite\Ps5Presentation.cs" Link="SharedUi\Ps5Presentation.cs" />
+    <Compile Include="..\..\src\Playnite\QuickPanelBridge.cs" Link="SharedUi\QuickPanelBridge.cs" />
+    <Compile Include="..\..\src\Playnite\ShellControl.cs" Link="SharedUi\ShellControl.cs" />
+    <Compile Include="..\..\src\Playnite\ShellSettings.cs" Link="SharedUi\ShellSettings.cs" />
+    <Compile Include="..\..\src\Playnite\ThemeComposer.cs" Link="SharedUi\ThemeComposer.cs" />
+    <Compile Include="..\..\src\Playnite\ThemeExperience.cs" Link="SharedUi\ThemeExperience.cs" />
+    <Compile Include="..\..\src\Playnite\ThemePacks.cs" Link="SharedUi\ThemePacks.cs" />
+  </ItemGroup>
+</Project>

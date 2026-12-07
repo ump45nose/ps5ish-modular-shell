@@ -71,7 +71,7 @@ namespace ModularShell.PlayniteIntegration
         private async Task LoadAtmosphere(GameItem item,CancellationToken token,bool imagesOnly=false)
         {
             wallpapers=new string[0];wallpaperIndex=0;gameLogo.Source=null;if(!imagesOnly)summarySlot.Content=null;
-            logoFallback.Text=item==null?"":item.Title;logoFallback.Visibility=showAll?Visibility.Collapsed:Visibility.Visible;
+            logoFallback.Text=item==null?"":item.Title;logoFallback.Visibility=isCinemaLayout||showAll?Visibility.Collapsed:Visibility.Visible;
             if(item==null){ClearWallpaper();return;}
             var asset=assets==null?null:assets.Find(item);
             var asyncAssets=assets as IAsyncAssetProvider;
@@ -86,7 +86,7 @@ namespace ModularShell.PlayniteIntegration
             }else ClearWallpaper();
             if(asset!=null && !String.IsNullOrEmpty(asset.LogoPath)){
                 var logo=await GameCard.LoadImageAsync(asset.LogoPath,Math.Min(1920,ElementPixelWidth(gameLogo)),token);token.ThrowIfCancellationRequested();gameLogo.Source=logo;
-                logoFallback.Visibility=logo==null&&!showAll?Visibility.Visible:Visibility.Collapsed;
+                logoFallback.Visibility=!isCinemaLayout&&logo==null&&!showAll?Visibility.Visible:Visibility.Collapsed;
                 ThemePacks.RevealContent(gameLogo,layout,settings.reducedMotion);
             }
             if(!imagesOnly&&!token.IsCancellationRequested && modules!=null){
