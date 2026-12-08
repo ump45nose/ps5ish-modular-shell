@@ -44,6 +44,11 @@ body,
   user-select: none;
 }
 
+button:focus,
+button:focus-visible {
+  outline: none;
+}
+
 html.overlay-window,
 html.overlay-window body,
 html.overlay-window #root {

@@ -93,9 +93,30 @@ class CDP {
     }
     return res.result?.value;
   }
-  async screenshot(name) {
+  async sendKey(key) {
+    const keyMap = {
+      ArrowUp: { code: "ArrowUp", windowsVirtualKeyCode: 38 },
+      ArrowLeft: { code: "ArrowLeft", windowsVirtualKeyCode: 37 },
+      ArrowDown: { code: "ArrowDown", windowsVirtualKeyCode: 40 },
+      ArrowRight: { code: "ArrowRight", windowsVirtualKeyCode: 39 },
+    };
+    const info = keyMap[key] || { code: key, windowsVirtualKeyCode: 0 };
+    await this.send("Input.dispatchKeyEvent", {
+      type: "keyDown",
+      key,
+      code: info.code,
+      windowsVirtualKeyCode: info.windowsVirtualKeyCode,
+    });
+    await this.send("Input.dispatchKeyEvent", {
+      type: "keyUp",
+      key,
+      code: info.code,
+      windowsVirtualKeyCode: info.windowsVirtualKeyCode,
+    });
+  }
+  async screenshot(name, dir = SHOTS_DIR) {
     const res = await this.send("Page.captureScreenshot", { format: "png" });
-    const out = path.join(SHOTS_DIR, `${name}.png`);
+    const out = path.join(dir, `${name}.png`);
     fs.writeFileSync(out, Buffer.from(res.data, "base64"));
     return out;
   }
@@ -211,6 +232,65 @@ async function run() {
       JSON.stringify(s1Ev),
     );
     await cdp.screenshot("s1-media-embyview");
+
+    // 1b. TopBar sectionTab checks (rail focus -> media tab focus -> games tab focus)
+    const inspectTopTabs = `(() => {
+      const inspect = (id) => {
+        const el = document.querySelector(\`[data-top-tab="\${id}"]\`);
+        const underline = el?.querySelector('span[aria-hidden="true"]') || null;
+        const focusRing = el?.querySelector('.focus-ring') || null;
+        const underlineRadius = underline ? getComputedStyle(underline).borderRadius : null;
+        return {
+          width: Math.round(el?.getBoundingClientRect().width || 0),
+          hasFocusRing: Boolean(focusRing),
+          hasUnderline: Boolean(underline),
+          underlineRounded: Boolean(underline && underlineRadius && parseFloat(underlineRadius) >= 100),
+        };
+      };
+      return { games: inspect('games'), media: inspect('media') };
+    })()`;
+
+    const topRailState = await cdp.eval(inspectTopTabs);
+    assertCheck(
+      "TopBar rail focus: media has rounded underline & no focus ring",
+      topRailState.media.width >= 84 &&
+        !topRailState.media.hasFocusRing &&
+        topRailState.media.hasUnderline &&
+        topRailState.media.underlineRounded &&
+        !topRailState.games.hasFocusRing &&
+        !topRailState.games.hasUnderline,
+      JSON.stringify(topRailState),
+    );
+    await cdp.screenshot("topbar-rail-focus");
+
+    await cdp.sendKey("ArrowUp");
+    await sleep(350);
+    const topMediaState = await cdp.eval(inspectTopTabs);
+    assertCheck(
+      "TopBar media focus: width >= 84, focus ring present, underline hidden",
+      topMediaState.media.width >= 84 &&
+        topMediaState.media.hasFocusRing &&
+        !topMediaState.media.hasUnderline &&
+        !topMediaState.games.hasFocusRing &&
+        !topMediaState.games.hasUnderline,
+      JSON.stringify(topMediaState),
+    );
+    await cdp.screenshot("topbar-media-focus");
+
+    await cdp.sendKey("ArrowLeft");
+    await sleep(350);
+    const topGamesState = await cdp.eval(inspectTopTabs);
+    assertCheck(
+      "TopBar games focus: games has focus ring, media keeps active underline",
+      topGamesState.games.width >= 84 &&
+        topGamesState.games.hasFocusRing &&
+        !topGamesState.games.hasUnderline &&
+        !topGamesState.media.hasFocusRing &&
+        topGamesState.media.hasUnderline &&
+        topGamesState.media.underlineRounded,
+      JSON.stringify(topGamesState),
+    );
+    await cdp.screenshot("topbar-games-focus");
 
     // 2. S1 Emby Web selected
     await goto("?screen=media&mediaState=s1&mediaCard=emby-web");

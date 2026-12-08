@@ -177,8 +177,8 @@ export function TopBar({
         onClick={() => handlePick(id)}
         animate={{ scale: pressedId === id ? 0.94 : isFocused ? 1.04 : 1 }}
         transition={itemScaleTransition}
-        className={`relative flex h-[52px] items-center px-3 text-[24px] transition-colors ${
-          isActive ? "font-semibold text-white" : "font-normal text-white/60 hover:text-white/85"
+        className={`relative flex h-[52px] items-center rounded-full px-5 text-[24px] outline-none transition-colors ${
+          isActive || isFocused ? "font-semibold text-white" : "font-normal text-white/60 hover:text-white/85"
         }`}
       >
         {isFocused && (
@@ -188,15 +188,15 @@ export function TopBar({
               layoutId="topbar-focus-ring"
               transition={focusSpring}
               className="focus-ring"
-              style={{ ["--r" as string]: "999px", inset: -2 }}
+              style={{ ["--r" as string]: "999px", inset: -2, borderRadius: 999 }}
             />
           </>
         )}
         <span className="relative z-10">{label}</span>
-        {isActive && (
+        {isActive && !isFocused && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 left-1.5 right-1.5 h-[3px] bg-white"
+            className="pointer-events-none absolute bottom-1 left-5 right-5 h-[3px] rounded-full bg-white"
           />
         )}
       </motion.button>
@@ -214,7 +214,7 @@ export function TopBar({
         }}
       >
         {/* Left section: Games / Media */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2">
           {sectionTab("games", "游戏")}
           {sectionTab("media", "媒体")}
         </div>
