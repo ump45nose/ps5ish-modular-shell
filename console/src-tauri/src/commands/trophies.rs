@@ -609,7 +609,51 @@ async fn get_game(
                 CoreError::new(ErrorCode::StaleSession, "Steam account changed", true).into(),
             );
         }
-        let payload = serde_json::json!({ "rev": commit.rev, "gameId": game_id, "apiNames": delta.new_unlocks.iter().map(|i| &i.api_name).collect::<Vec<_>>(), "platinum": delta.platinum_newly_awarded });
+        let highest_tier = if delta.platinum_newly_awarded {
+            "platinum"
+        } else if delta
+            .new_unlocks
+            .iter()
+            .any(|i| i.tier == trophies::Tier::Gold)
+        {
+            "gold"
+        } else if delta
+            .new_unlocks
+            .iter()
+            .any(|i| i.tier == trophies::Tier::Silver)
+        {
+            "silver"
+        } else {
+            "bronze"
+        };
+        let gold_count = set
+            .cache
+            .items
+            .iter()
+            .filter(|i| i.tier == trophies::Tier::Gold)
+            .count();
+        let silver_count = set
+            .cache
+            .items
+            .iter()
+            .filter(|i| i.tier == trophies::Tier::Silver)
+            .count();
+        let bronze_count = set
+            .cache
+            .items
+            .iter()
+            .filter(|i| i.tier == trophies::Tier::Bronze)
+            .count();
+        let payload = serde_json::json!({
+            "rev": commit.rev,
+            "gameId": game_id,
+            "apiNames": delta.new_unlocks.iter().map(|i| &i.api_name).collect::<Vec<_>>(),
+            "platinum": delta.platinum_newly_awarded,
+            "tier": highest_tier,
+            "trophyName": delta.new_unlocks.first().map(|i| &i.name),
+            "totalTrophies": set.cache.items.len(),
+            "tierCounts": { "gold": gold_count, "silver": silver_count, "bronze": bronze_count },
+        });
         // Decide from current preferences immediately before queuing a display.
         match coordinator.read(|state| trophy_display(state, delta.platinum_newly_awarded)) {
             TrophyDisplay::Celebration => {
@@ -808,10 +852,44 @@ pub async fn trophies_preview_platinum(
             return Err(invalid());
         }
         let rev = coordinator.snapshot().rev;
-        crate::window_orchestrator::host::show_celebration(app,format!("preview:{}:{}",game_id,super::power::token()?),serde_json::json!({"rev":rev,"gameId":game_id,"apiNames":[],"platinum":true,"platform":provider,"title":cache.title})).map_err(|_|IpcError::from(CoreError::new(ErrorCode::Io,"Cannot show celebration",true)))?;
+        let gold_count = cache
+            .items
+            .iter()
+            .filter(|i| i.tier == trophies::Tier::Gold)
+            .count();
+        let silver_count = cache
+            .items
+            .iter()
+            .filter(|i| i.tier == trophies::Tier::Silver)
+            .count();
+        let bronze_count = cache
+            .items
+            .iter()
+            .filter(|i| i.tier == trophies::Tier::Bronze)
+            .count();
+        let plat_date = cache
+            .platinum_awarded_at
+            .map(|dt| dt.format("%Y-%m-%d").to_string());
+        crate::window_orchestrator::host::show_celebration(
+            app,
+            format!("preview:{}:{}", game_id, super::power::token()?),
+            serde_json::json!({
+                "rev": rev,
+                "gameId": game_id,
+                "apiNames": [],
+                "platinum": true,
+                "tier": "platinum",
+                "platform": provider,
+                "title": cache.title,
+                "platinumAt": plat_date,
+                "totalTrophies": cache.items.len(),
+                "tierCounts": { "gold": gold_count, "silver": silver_count, "bronze": bronze_count },
+            }),
+        )
+        .map_err(|_| IpcError::from(CoreError::new(ErrorCode::Io, "Cannot show celebration", true)))?;
         return Ok(dto::Commit { rev });
     }
-    let rev = coordinator.read(|state| {
+    let (rev, account) = coordinator.read(|state| {
         let game = state
             .snapshot
             .games
@@ -827,15 +905,62 @@ pub async fn trophies_preview_platinum(
                 false,
             )));
         }
-        Ok(state.snapshot.rev)
+        Ok((
+            state.snapshot.rev,
+            state.documents.settings.credentials.steam_id64.clone(),
+        ))
     })?;
+    let steam_counts = account.as_deref().and_then(|acc| {
+        let platform = app.state::<Arc<shell_win::platform::WinPlatform>>();
+        let paths = app.state::<CommandPaths>();
+        let cache = cache_for(
+            platform.ports.storage.as_ref(),
+            &paths.data_root,
+            acc,
+            &game_id,
+        )
+        .ok()??;
+        let gold = cache
+            .items
+            .iter()
+            .filter(|i| i.tier == trophies::Tier::Gold)
+            .count();
+        let silver = cache
+            .items
+            .iter()
+            .filter(|i| i.tier == trophies::Tier::Silver)
+            .count();
+        let bronze = cache
+            .items
+            .iter()
+            .filter(|i| i.tier == trophies::Tier::Bronze)
+            .count();
+        let plat_date = cache
+            .platinum_awarded_at
+            .map(|dt| dt.format("%Y-%m-%d").to_string());
+        Some((cache.items.len(), gold, silver, bronze, plat_date))
+    });
     let intent_id = format!("preview:{}:{}", game_id, super::power::token()?);
-    crate::window_orchestrator::host::show_celebration(
-        app,
-        intent_id,
-        serde_json::json!({"rev": rev, "gameId": game_id, "apiNames": [], "platinum": true}),
-    )
-    .map_err(|_| {
+    let mut payload = serde_json::json!({
+        "rev": rev,
+        "gameId": game_id,
+        "apiNames": [],
+        "platinum": true,
+        "tier": "platinum",
+    });
+    if let Some((total, gold, silver, bronze, plat_date)) = steam_counts {
+        if let Some(obj) = payload.as_object_mut() {
+            obj.insert("totalTrophies".into(), serde_json::json!(total));
+            obj.insert(
+                "tierCounts".into(),
+                serde_json::json!({ "gold": gold, "silver": silver, "bronze": bronze }),
+            );
+            if let Some(d) = plat_date {
+                obj.insert("platinumAt".into(), serde_json::json!(d));
+            }
+        }
+    }
+    crate::window_orchestrator::host::show_celebration(app, intent_id, payload).map_err(|_| {
         IpcError::from(CoreError::new(
             ErrorCode::Io,
             "Cannot show celebration",

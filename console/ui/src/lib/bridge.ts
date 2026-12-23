@@ -875,6 +875,14 @@ export interface TrophiesUnlockedEvent {
   gameId: string;
   apiNames: string[];
   platinum: boolean;
+  tier?: TrophyDisplayTier;
+  trophyName?: string | null;
+  platform?: AccountProvider;
+  title?: string | null;
+  cover?: MediaUrl | null;
+  platinumAt?: string | null;
+  totalTrophies?: number;
+  tierCounts?: { gold: number; silver: number; bronze: number };
 }
 
 export interface NotificationsPushedEvent {
@@ -1821,13 +1829,17 @@ export async function initBridge(): Promise<void> {
       }
       if (!e.payload.platinum && e.payload.apiNames.length > 0 && snapshot.settings.notifyTrophy) {
         const game = snapshot.games.find((g) => g.id === e.payload.gameId);
+        const tier: TrophyDisplayTier = e.payload.tier ?? "bronze";
+        const singleName = e.payload.apiNames.length === 1 ? e.payload.trophyName?.trim() : null;
         sound.unlock();
-        sfx.trophy();
+        sfx.trophy(tier);
         toast.push({
           kind: "trophy",
-          title: game?.title ?? "解锁新奖杯",
-          body: `已解锁 ${e.payload.apiNames.length} 个奖杯`,
-          tier: "bronze",
+          title: singleName || game?.title || "解锁新奖杯",
+          body: singleName
+            ? game?.title ?? "已解锁新奖杯"
+            : `已解锁 ${e.payload.apiNames.length} 个奖杯`,
+          tier,
           icon: game?.media.cover ?? null,
         });
       }

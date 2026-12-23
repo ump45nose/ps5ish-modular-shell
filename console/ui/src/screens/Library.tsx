@@ -37,6 +37,7 @@ import { Dialog, Menu } from "../components/Dialog";
 import { api, useAppSnapshot, type CollectionView, type GameSource, type GameView } from "../lib/bridge";
 import { useGameGlow } from "../lib/color";
 import { getLibraryViewState, setLibraryViewState, type SortDirection } from "../lib/libraryState";
+import { useTabIndicator } from "../lib/useTabIndicator";
 import { useActions } from "../lib/input";
 import { sfx } from "../lib/sound";
 import { useSettings } from "../lib/settings";
@@ -248,6 +249,7 @@ export function Library({ nav, initial }: LibraryProps) {
   const focused = showCollections ? undefined : list[safeIdx];
   const focusedCol = showCollections && safeIdx < collections.length ? collections[safeIdx] : null;
   const reduced = s.motion === "reduced";
+  const tabIndicator = useTabIndicator(tab, s.textSize, zone === "head" && head < TABS.length ? head : null);
 
   useEffect(() => {
     setLibraryViewState({
@@ -336,8 +338,26 @@ export function Library({ nav, initial }: LibraryProps) {
     (a) => {
       if (a === "quick" || a === "power") return false;
       if (zone === "head") {
-        if (a === "left") head > 0 ? (sfx.move("left"), setHead(head - 1)) : sfx.edge();
-        if (a === "right") head < TABS.length + TOOLS.length - 1 ? (sfx.move("right"), setHead(head + 1)) : sfx.edge();
+        if (a === "left") {
+          if (head > 0) {
+            const next = head - 1;
+            if (head < TABS.length && next < TABS.length) chooseTab(next, -1);
+            else sfx.move("left");
+            setHead(next);
+          } else {
+            sfx.edge();
+          }
+        }
+        if (a === "right") {
+          if (head < TABS.length + TOOLS.length - 1) {
+            const next = head + 1;
+            if (head < TABS.length && next < TABS.length) chooseTab(next, 1);
+            else sfx.move("right");
+            setHead(next);
+          } else {
+            sfx.edge();
+          }
+        }
         if (a === "down") (sfx.move("down"), setZone("grid"));
         if (a === "confirm") {
           if (head < TABS.length) {
@@ -348,7 +368,11 @@ export function Library({ nav, initial }: LibraryProps) {
           }
         }
         if (a === "back") (sfx.back(), nav.go("home"));
-        if (a === "l1" || a === "r1") switchTab(a === "l1" ? -1 : 1);
+        if (a === "l1" || a === "r1") {
+          const next = (tab + (a === "l1" ? -1 : 1) + TABS.length) % TABS.length;
+          chooseTab(next, a === "l1" ? -1 : 1);
+          if (head < TABS.length) setHead(next);
+        }
         return;
       }
 
@@ -504,12 +528,17 @@ export function Library({ nav, initial }: LibraryProps) {
 
       {/* Tabs + compact icon-only tool bar */}
       <div className="absolute left-[96px] right-[96px] top-[132px] flex h-[78px] items-center justify-between border-b border-white/12">
-        <div className="flex h-full items-center gap-12">
+        <div ref={tabIndicator.containerRef} className="relative flex h-full items-center gap-12">
           {TABS.map((t, k) => (
             <button
               key={t}
-              onClick={() => chooseTab(k)}
-              className="relative h-full text-[24px]"
+              ref={tabIndicator.setItemRef(k)}
+              data-lib-tab={k}
+              onClick={() => {
+                setHead(k);
+                chooseTab(k);
+              }}
+              className="relative h-full cursor-pointer text-[24px]"
               style={{
                 color: tab === k ? "#fff" : "rgba(255,255,255,.55)",
                 fontWeight: 500,
@@ -517,18 +546,45 @@ export function Library({ nav, initial }: LibraryProps) {
               }}
             >
               {t}
-              {tab === k && (
-                <motion.span
-                  layoutId="lib-tab"
-                  className="absolute -bottom-px left-0 right-0 h-[3px] rounded-full bg-white"
-                  transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 34 }}
-                />
-              )}
-              {zone === "head" && head === k && (
-                <span className="focus-ring" style={{ inset: "14px -18px", ["--r" as string]: "12px" }} />
-              )}
             </button>
           ))}
+          {tabIndicator.rect.ready && (
+            <motion.span
+              data-lib-tab-indicator
+              className="pointer-events-none absolute -bottom-px left-0 h-[3px] rounded-full bg-white"
+              initial={false}
+              animate={{ x: tabIndicator.rect.x, width: tabIndicator.rect.w }}
+              transition={
+                reduced
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 420, damping: 34, mass: 0.85 }
+              }
+              style={{ boxShadow: "0 0 12px rgba(255,255,255,.45)" }}
+            />
+          )}
+          {tabIndicator.focusRect.ready && (
+            <motion.span
+              data-lib-tab-focus
+              className="focus-ring"
+              initial={false}
+              animate={{
+                x: tabIndicator.focusRect.x - 18,
+                width: tabIndicator.focusRect.w + 36,
+              }}
+              transition={
+                reduced
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 460, damping: 36, mass: 0.8 }
+              }
+              style={{
+                left: 0,
+                top: 14,
+                bottom: 14,
+                right: "auto",
+                ["--r" as string]: "12px",
+              }}
+            />
+          )}
         </div>
 
         <div className="flex items-center gap-4">

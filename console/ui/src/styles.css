@@ -55,6 +55,10 @@ html.overlay-window #root {
   background: transparent;
 }
 
+button:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }
@@ -81,20 +85,27 @@ html.overlay-window #root {
   animation: focus-pop 555ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-/* Light band rests 4.8s, then sweeps left to right over 1.2s; 7s cycle. */
+/* Soft optical glass sheen: rests calmly, then glides smoothly across the surface. */
 @keyframes sweep {
-  0%, 68.57% { transform: translateX(-120%) skewX(-18deg); opacity: 0; }
-  70% { opacity: 1; }
-  85.7% { transform: translateX(220%) skewX(-18deg); opacity: 0.9; }
-  86%, 100% { transform: translateX(220%) skewX(-18deg); opacity: 0; }
+  0%, 66% { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+  71% { opacity: 0.72; }
+  84% { transform: translateX(250%) skewX(-22deg); opacity: 0.72; }
+  88%, 100% { transform: translateX(250%) skewX(-22deg); opacity: 0; }
 }
 .sweep::after {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
-  animation: sweep 7s linear infinite;
+  width: 52%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.06) 28%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(255, 255, 255, 0.06) 72%,
+    transparent 100%
+  );
+  animation: sweep 7.2s cubic-bezier(0.28, 0.04, 0.24, 1) var(--sweep-delay, 0s) infinite;
   pointer-events: none;
 }
 
@@ -165,39 +176,178 @@ html.overlay-window #root {
 }
 
 @keyframes edge-glint {
-  0%, 68.57% { background-position: 100% 0; }
-  85.7%, 100% { background-position: 0% 0; }
+  0%, 64% { background-position: 100% 0; }
+  86%, 100% { background-position: 0% 0; }
 }
 .plat-edge {
   position: absolute;
   inset: 0;
   border-radius: inherit;
   padding: 1.5px;
-  background: linear-gradient(110deg, rgba(170, 198, 240, 0.5) 0 42%, #ffffff 50%, rgba(170, 198, 240, 0.5) 58% 100%);
-  background-size: 300% 100%;
+  background: linear-gradient(
+    112deg,
+    rgba(135, 194, 255, 0.34) 0 38%,
+    rgba(195, 232, 255, 0.72) 46%,
+    #ffffff 50%,
+    rgba(195, 232, 255, 0.72) 54%,
+    rgba(135, 194, 255, 0.34) 62% 100%
+  );
+  background-size: 320% 100%;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  animation: edge-glint 7s linear infinite;
+  animation: edge-glint 7.2s cubic-bezier(0.28, 0.04, 0.24, 1) var(--edge-delay, 0s) infinite;
   pointer-events: none;
 }
 
 .sweep-plat::after {
-  background: linear-gradient(90deg, transparent, rgba(214, 230, 255, 0.45), transparent);
+  width: 58%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(128, 212, 255, 0.05) 22%,
+    rgba(185, 234, 255, 0.2) 44%,
+    rgba(255, 255, 255, 0.26) 50%,
+    rgba(185, 234, 255, 0.2) 56%,
+    rgba(128, 212, 255, 0.05) 78%,
+    transparent 100%
+  );
 }
 
-@keyframes twinkle {
-  0%, 100% { transform: scale(0) rotate(0deg); opacity: 0; }
-  50% { transform: scale(1) rotate(90deg); opacity: 1; }
+/* Silky volumetric optical stardust motes & feathered lens glints (aligned with BootParticles) */
+@keyframes plat-mote-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.45);
+    opacity: 0;
+  }
+  20% {
+    opacity: var(--peak, 0.8);
+  }
+  72% {
+    opacity: calc(var(--peak, 0.8) * 0.75);
+  }
+  100% {
+    transform: translate3d(var(--drift, 8px), var(--rise, -130px), 0) scale(0.95);
+    opacity: 0;
+  }
 }
-.twinkle {
-  position: absolute;
-  width: 14px;
-  height: 14px;
-  background: radial-gradient(circle, #fff 0 18%, transparent 20%), conic-gradient(from 45deg, transparent 0 20deg, #fff 22deg 24deg, transparent 26deg 110deg, #fff 112deg 114deg, transparent 116deg 200deg, #fff 202deg 204deg, transparent 206deg 290deg, #fff 292deg 294deg, transparent 296deg);
-  filter: drop-shadow(0 0 6px #cfe0ff);
-  animation: twinkle 2.4s ease-in-out infinite;
+.plat-mote {
+  animation: plat-mote-rise 3.8s cubic-bezier(0.24, 0.65, 0.35, 1) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes plat-ambient-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.75);
+    opacity: 0;
+  }
+  16% {
+    opacity: var(--peak, 0.55);
+  }
+  82% {
+    opacity: calc(var(--peak, 0.55) * 0.65);
+  }
+  100% {
+    transform: translate3d(var(--drift, 20px), -1100px, 0) scale(1.05);
+    opacity: 0;
+  }
+}
+.plat-ambient-mote {
+  animation: plat-ambient-rise 10s linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes plat-glint-breathe {
+  0%, 100% {
+    transform: scale(0.55);
+    opacity: 0;
+  }
+  42% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  60% {
+    transform: scale(0.88);
+    opacity: 0.62;
+  }
+}
+.plat-glint {
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(168, 228, 255, 0.48) 24%, transparent 62%),
+    linear-gradient(90deg, transparent 8%, rgba(220, 244, 255, 0.75) 50%, transparent 92%),
+    linear-gradient(0deg, transparent 8%, rgba(220, 244, 255, 0.75) 50%, transparent 92%);
+  background-size: 100% 100%, 100% 1.2px, 1.2px 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 6px rgba(130, 212, 255, 0.72));
+  animation: plat-glint-breathe 3.4s ease-in-out infinite;
+  will-change: transform, opacity;
   pointer-events: none;
+}
+
+@keyframes plat-bar-shimmer {
+  0% { transform: translateX(-120%); opacity: 0; }
+  25% { opacity: 0.9; }
+  75% { opacity: 0.9; }
+  100% { transform: translateX(320%); opacity: 0; }
+}
+.plat-bar-glint {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 36%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95), transparent);
+  animation: plat-bar-shimmer 3.8s cubic-bezier(0.25, 0.1, 0.25, 1) var(--bar-delay, 0s) infinite;
+  pointer-events: none;
+}
+
+/* Home Library dense tilted poster wall: slow alternating row drift + localized breathing highlights */
+@keyframes wall-drift-fwd {
+  0% { transform: translate3d(-44px, 0, 0); }
+  100% { transform: translate3d(44px, 0, 0); }
+}
+@keyframes wall-drift-rev {
+  0% { transform: translate3d(44px, 0, 0); }
+  100% { transform: translate3d(-44px, 0, 0); }
+}
+.wall-row-drift {
+  animation: wall-drift-fwd 48s ease-in-out infinite alternate;
+}
+.wall-row-drift-rev {
+  animation: wall-drift-rev 48s ease-in-out infinite alternate;
+}
+
+@keyframes wall-tile-scale {
+  0%, 58%, 100% {
+    transform: scale(1);
+    filter: brightness(0.95);
+  }
+  78% {
+    transform: scale(1.045);
+    filter: brightness(1.22);
+  }
+}
+.wall-tile-lit {
+  z-index: 2;
+  animation: wall-tile-scale var(--lit-dur, 9.5s) ease-in-out var(--lit-delay, 0s) infinite;
+  will-change: transform;
+}
+
+@keyframes wall-tile-rim {
+  0%, 58%, 100% {
+    opacity: 0;
+  }
+  78% {
+    opacity: 1;
+  }
+}
+.wall-tile-glow {
+  border: 1.5px solid rgba(196, 232, 255, 0.72);
+  box-shadow:
+    inset 0 0 18px rgba(135, 210, 255, 0.26),
+    0 0 22px rgba(110, 192, 255, 0.42);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), transparent 55%);
+  animation: wall-tile-rim var(--lit-dur, 9.5s) ease-in-out var(--lit-delay, 0s) infinite;
+  will-change: opacity;
 }
 
 /* Dynamic per-game colour: halo behind the focused tile. */

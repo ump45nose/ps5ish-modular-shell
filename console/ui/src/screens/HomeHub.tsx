@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AnimatePresence, motion, type Transition } from "motion/react";
+import { motion, type Transition } from "motion/react";
 import { Image as ImageIcon, Play } from "lucide-react";
 import { SmartImg } from "../components/SmartImg";
 import { TrophyIcon } from "../components/TrophyIcon";
@@ -99,12 +99,6 @@ export function HubCard({
   const m = useMotion();
   const reduced = m.focus === 0;
   const brisk = !reduced && m.focus <= 80;
-
-  const ringSpring: Transition = reduced
-    ? { duration: 0 }
-    : brisk
-      ? { type: "spring", stiffness: 580, damping: 36, mass: 0.72 }
-      : { type: "spring", stiffness: 360, damping: 29, mass: 0.88 };
 
   const liftTransition: Transition = reduced
     ? { duration: 0 }
@@ -538,20 +532,6 @@ export function HubCard({
       }}
     >
       <div className="absolute inset-0 overflow-hidden rounded-[22px]">{body}</div>
-      <AnimatePresence>
-        {focused && (
-          <motion.span
-            key="hub-ring"
-            layoutId="home-hub-ring"
-            className="focus-ring"
-            initial={{ opacity: 0, scale: reduced ? 1 : 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: reduced ? 1 : 0.97 }}
-            transition={ringSpring}
-            style={{ borderRadius: 30 }}
-          />
-        )}
-      </AnimatePresence>
     </motion.div>
   );
 }

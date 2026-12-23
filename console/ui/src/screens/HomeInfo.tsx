@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { AnimatePresence, LayoutGroup, motion, type Transition } from "motion/react";
 import {
   Download,
@@ -13,12 +13,12 @@ import {
   X,
 } from "lucide-react";
 import { SmartImg } from "../components/SmartImg";
-import { TrophyIcon } from "../components/TrophyIcon";
-import { PlatformIcon } from "../components/PlatformIcon";
+import { TrophyIcon, TrophyLevelBadge, UnlockedTrophyIcon, trophyLevelTier } from "../components/TrophyIcon";
+import { InstallStatusIcon, PlatformIcon } from "../components/PlatformIcon";
 import { Eq } from "../components/Eq";
 import { Spec } from "../components/Spec";
 import { NoteStrip } from "../components/NoteStrip";
-import type { GameSource, GameView } from "../lib/bridge";
+import { api, type CabinetView, type GameSource, type GameView, type TrophyDisplayTier } from "../lib/bridge";
 import { useMotion } from "../lib/settings";
 
 export type Stage = "image" | "music" | "loading" | "trailer";
@@ -142,20 +142,14 @@ export function GameInfo(props: GameInfoProps) {
             {iconLabel}
           </span>
         )}
-        <AnimatePresence>
-          {focused && (
-            <motion.span
-              key="action-ring"
-              layoutId="home-action-ring"
-              className="focus-ring"
-              initial={{ opacity: 0, scale: reduced ? 1 : 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: reduced ? 1 : 0.96 }}
-              transition={ringSpring}
-              style={{ borderRadius: 999 }}
-            />
-          )}
-        </AnimatePresence>
+        {focused && (
+          <motion.span
+            layoutId="home-action-ring"
+            className="focus-ring"
+            transition={ringSpring}
+            style={{ borderRadius: 999 }}
+          />
+        )}
       </motion.button>
     );
   };
@@ -287,16 +281,6 @@ export function GameInfo(props: GameInfoProps) {
               "blur-surface h-[68px] w-[68px] rounded-full",
               { background: "rgba(255,255,255,.16)" },
             )}
-            {plat && (
-              <span
-                className="relative ml-2 flex h-[48px] items-center gap-2.5 overflow-hidden rounded-full px-5"
-                style={{ background: "linear-gradient(120deg, rgba(150,185,240,.22), rgba(255,255,255,.08))" }}
-              >
-                <span className="plat-edge" />
-                <TrophyIcon tier="platinum" size={26} glow />
-                <span className="metal-text text-[18px] font-semibold">白金达成</span>
-              </span>
-            )}
           </div>
 
           {/* Metadata line with integrated playtime */}
@@ -314,8 +298,8 @@ export function GameInfo(props: GameInfoProps) {
             <span className="text-white/30">·</span>
             <span>已玩 {formatPlaytime(game.playtimeSeconds)}</span>
             <span className="text-white/30">·</span>
-            <span className="inline-flex items-center gap-2">
-              <span>{game.installed ? "已安装" : "未安装"} ·</span>
+            <span className="inline-flex items-center gap-2.5">
+              <InstallStatusIcon installed={game.installed} size={17} className="text-white/75" />
               <PlatformIcon source={game.source} size={18} className="text-white/85" />
             </span>
             {sizeText && (
@@ -481,20 +465,14 @@ export function GameInfo(props: GameInfoProps) {
                       }}
                     />
                   </div>
-                  <AnimatePresence>
-                    {props.focusedAction === "trophies" && (
-                      <motion.span
-                        key="action-ring"
-                        layoutId="home-action-ring"
-                        className={`focus-ring ${plat ? "platinum" : ""}`}
-                        initial={{ opacity: 0, scale: reduced ? 1 : 0.96 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: reduced ? 1 : 0.97 }}
-                        transition={ringSpring}
-                        style={{ borderRadius: 28 }}
-                      />
-                    )}
-                  </AnimatePresence>
+                  {props.focusedAction === "trophies" && (
+                    <motion.span
+                      layoutId="home-action-ring"
+                      className={`focus-ring ${plat ? "platinum" : ""}`}
+                      transition={ringSpring}
+                      style={{ borderRadius: 28 }}
+                    />
+                  )}
                 </motion.button>
               ) : (
                 <div
@@ -513,115 +491,478 @@ export function GameInfo(props: GameInfoProps) {
   );
 }
 
+const CABINET_TIERS: TrophyDisplayTier[] = ["platinum", "gold", "silver", "bronze"];
+
 export function CabinetPreview({ games }: { games: GameView[] }) {
-  const platGames = games.filter((g) => g.platinum);
-  const totalUnlocked = games.reduce((sum, g) => sum + (g.trophyProgress?.unlocked ?? 0), 0);
-  const totalPossible = games.reduce((sum, g) => sum + (g.trophyProgress?.total ?? 0), 0);
-  const withTrophies = games
-    .filter((g) => g.trophyProgress && g.trophyProgress.total > 0)
-    .sort((a, b) => trophyPct(b) - trophyPct(a))
-    .slice(0, 6);
+  const m = useMotion();
+  const reduced = m.focus === 0;
+  const [cabinet, setCabinet] = useState<CabinetView | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void api
+      .trophiesGetCabinet()
+      .then((res) => {
+        if (alive) setCabinet(res.data);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const gamesById = new Map(games.map((g) => [g.id, g]));
+  const platCount = cabinet ? cabinet.counts.platinum : games.filter((g) => g.platinum).length;
+  const totalUnlocked = cabinet
+    ? cabinet.games.reduce((sum, g) => sum + g.unlocked, 0)
+    : games.reduce((sum, g) => sum + (g.trophyProgress?.unlocked ?? 0), 0);
+  const totalPossible = cabinet
+    ? cabinet.games.reduce((sum, g) => sum + g.total, 0)
+    : games.reduce((sum, g) => sum + (g.trophyProgress?.total ?? 0), 0);
+  const overallPct = totalPossible > 0 ? Math.min(100, Math.round((totalUnlocked / totalPossible) * 100)) : 0;
+
+  const leading = (() => {
+    const libraryTrophies = games
+      .filter((g) => g.trophyProgress && g.trophyProgress.total > 0)
+      .map((g) => ({
+        id: g.id,
+        title: g.title,
+        source: g.source,
+        cover: g.media.cover,
+        hero: g.media.hero,
+        platinum: g.platinum,
+        unlocked: g.trophyProgress!.unlocked,
+        total: g.trophyProgress!.total,
+        pct: trophyPct(g),
+      }));
+
+    if (cabinet && cabinet.games.length > 0) {
+      return cabinet.games
+        .filter((cg) => cg.total > 0)
+        .map((cg) => {
+          const g = gamesById.get(cg.gameId);
+          const pct = Math.min(100, Math.round((cg.unlocked / cg.total) * 100));
+          const pf = cg.platform ?? (cg.gameId.split(":")[0] as GameSource) ?? "steam";
+          return {
+            id: cg.gameId,
+            title: g?.title || cg.title || cg.gameId,
+            source: pf,
+            cover: g?.media.cover ?? cg.cover ?? null,
+            hero: g?.media.hero ?? g?.media.cover ?? cg.cover ?? null,
+            platinum: cg.platinum,
+            unlocked: cg.unlocked,
+            total: cg.total,
+            pct,
+          };
+        })
+        .sort((a, b) => Number(b.platinum) - Number(a.platinum) || b.pct - a.pct || b.unlocked - a.unlocked)
+        .slice(0, 5);
+    }
+
+    return libraryTrophies
+      .sort((a, b) => Number(b.platinum) - Number(a.platinum) || b.pct - a.pct || b.unlocked - a.unlocked)
+      .slice(0, 5);
+  })();
+
+  const ringR = 40;
+  const ringC = 2 * Math.PI * ringR;
+  const ringProgress = cabinet ? Math.max(0, Math.min(1, cabinet.levelProgress)) : overallPct / 100;
+  const lvlTier = cabinet ? trophyLevelTier(cabinet.level) : "silver";
+  const ringStroke =
+    lvlTier === "platinum"
+      ? ["#ffffff", "#74c2ff"]
+      : lvlTier === "gold"
+        ? ["#fff4c4", "#e5a92f"]
+        : lvlTier === "silver"
+          ? ["#ffffff", "#8fb3e8"]
+          : ["#ffd8b8", "#c97a4b"];
 
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28 }}>
-      <div className="absolute left-[96px] top-[480px] flex items-end gap-12">
-        <div>
-          <div className="text-[20px] text-white/60">奖杯柜</div>
-          <div className="mt-1 flex items-end gap-4">
-            <span className="metal-text tabular text-[92px] font-semibold leading-none">{platGames.length}</span>
-            <span className="pb-3 text-[22px] text-white/70">白金达成</span>
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.32, ease: [0.2, 0.7, 0.2, 1] }}
+      className="pointer-events-none absolute inset-0"
+    >
+      {/* Atmospheric sapphire aurora backdrop wash */}
+      <div
+        className="absolute left-[40px] right-[40px] top-[320px] h-[300px] rounded-full opacity-80"
+        style={{
+          background:
+            "radial-gradient(52% 90% at 22% 45%, rgba(120,170,255,.22), transparent 72%), radial-gradient(46% 85% at 82% 50%, rgba(150,192,255,.15), transparent 70%)",
+          filter: "blur(24px)",
+        }}
+      />
+
+      {/* Hero Stats Stage (Plan 2A: PS5 Immersive Data Wall) */}
+      <div className="absolute left-[96px] right-[96px] top-[372px] flex items-center justify-between gap-10">
+        {/* Left: Compact Official PS5 Icon + Number Hero Metrics */}
+        <div className="flex items-center gap-12">
+          {/* Platinum Hero */}
+          <div className="flex items-center gap-5">
+            <div className="relative flex items-center justify-center">
+              <span
+                className="absolute -inset-6 rounded-full"
+                style={{
+                  background: "radial-gradient(circle, rgba(110,196,255,.42), transparent 68%)",
+                }}
+              />
+              <TrophyIcon tier="platinum" size={94} glow />
+            </div>
+            <div className="metal-text tabular text-[92px] font-semibold leading-none tracking-tight">
+              {platCount}
+            </div>
+          </div>
+
+          <div className="h-[68px] w-px bg-gradient-to-b from-transparent via-white/22 to-transparent" />
+
+          {/* Unlocked Hero (PS5 Monochrome White Trophy Icon + Number + sleek progress gauge) */}
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-4">
+              <UnlockedTrophyIcon size={50} glow />
+              <div className="flex items-baseline gap-2.5">
+                <span className="tabular text-[54px] font-semibold leading-none text-white">
+                  {totalUnlocked.toLocaleString()}
+                </span>
+                {totalPossible > 0 && (
+                  <span className="tabular text-[22px] font-light text-white/42">
+                    / {totalPossible.toLocaleString()}
+                  </span>
+                )}
+              </div>
+            </div>
+            {totalPossible > 0 && (
+              <div className="flex items-center gap-3.5 pl-1">
+                <div className="h-[5px] w-[230px] overflow-hidden rounded-full bg-white/12">
+                  <div
+                    className="h-full rounded-full"
+                    style={{
+                      width: `${overallPct}%`,
+                      background: "linear-gradient(90deg, #7ea9ec, #dcebff, #ffffff)",
+                      boxShadow: "0 0 12px rgba(170,210,255,.65)",
+                    }}
+                  />
+                </div>
+                <span className="tabular text-[16px] font-medium text-white/68">{overallPct}%</span>
+              </div>
+            )}
           </div>
         </div>
-        <div className="flex gap-10 pb-4">
-          <div className="flex items-center gap-3">
-            <TrophyIcon tier="gold" size={44} />
-            <div>
-              <div className="tabular text-[32px] font-semibold leading-none">{totalUnlocked}</div>
-              <div className="mt-1 text-[14px] text-white/55">已解锁奖杯</div>
+
+        {/* Right: Frosted Glass PS5 Level Emblem + 4-Tier Icon+Number Capsule */}
+        <div
+          className="blur-surface relative flex items-center gap-7 rounded-[26px] border border-white/12 px-7 py-4.5"
+          style={{
+            background: "linear-gradient(135deg, rgba(24,36,64,.62), rgba(10,14,24,.56))",
+            boxShadow: "0 18px 46px rgba(0,0,0,.44), inset 0 1px 0 rgba(255,255,255,.14)",
+          }}
+        >
+          {/* Official PS5 Level Emblem + Progress Arc */}
+          <div className="flex items-center gap-4">
+            <div className="relative flex h-[90px] w-[90px] flex-none items-center justify-center">
+              <svg width={90} height={90} className="absolute inset-0 -rotate-90">
+                <defs>
+                  <linearGradient id="cab-prev-ring" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor={ringStroke[0]} />
+                    <stop offset="100%" stopColor={ringStroke[1]} />
+                  </linearGradient>
+                </defs>
+                <circle cx={45} cy={45} r={ringR} fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.12)" strokeWidth={4} />
+                <circle
+                  cx={45}
+                  cy={45}
+                  r={ringR}
+                  fill="none"
+                  stroke="url(#cab-prev-ring)"
+                  strokeWidth={4}
+                  strokeLinecap="round"
+                  strokeDasharray={ringC}
+                  strokeDashoffset={ringC * (1 - ringProgress)}
+                />
+              </svg>
+              {cabinet ? (
+                <TrophyLevelBadge level={cabinet.level} size={56} glow />
+              ) : (
+                <TrophyIcon tier="platinum" size={48} glow />
+              )}
+            </div>
+            <div className="flex flex-col">
+              <span className="text-[12px] font-medium tracking-[0.18em] text-white/50">
+                {cabinet ? "LV" : "完成"}
+              </span>
+              <span className="metal-text tabular text-[34px] font-semibold leading-none">
+                {cabinet ? cabinet.level : `${overallPct}%`}
+              </span>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <TrophyIcon tier="silver" size={44} />
-            <div>
-              <div className="tabular text-[32px] font-semibold leading-none">{totalPossible}</div>
-              <div className="mt-1 text-[14px] text-white/55">总计奖杯</div>
+
+          {cabinet ? (
+            <>
+              <div className="h-[52px] w-px bg-white/12" />
+              <div className="flex items-center gap-6">
+                {CABINET_TIERS.map((tier) => (
+                  <div key={tier} className="flex items-center gap-2.5">
+                    <TrophyIcon tier={tier} size={36} glow={tier === "platinum" && cabinet.counts.platinum > 0} />
+                    <span
+                      className={`tabular text-[26px] font-semibold leading-none ${
+                        tier === "platinum" && cabinet.counts.platinum > 0 ? "metal-text" : "text-white"
+                      }`}
+                    >
+                      {cabinet.counts[tier]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="pr-2">
+              <div className="text-[14px] text-white/50">白金与奖杯展柜</div>
+              <div className="mt-1 tabular text-[22px] font-medium text-white/90">
+                {leading.length} 款进度领先
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 
-      <div className="absolute left-[96px] top-[700px]">
-        <div className="mb-4 text-[20px] font-medium">奖杯进度领先</div>
-        <div className="flex gap-5">
-          {withTrophies.map((g) => (
-            <div
-              key={g.id}
-              className="blur-surface relative flex w-[270px] items-center gap-4 rounded-[18px] p-4"
-              style={{
-                background: g.platinum
-                  ? "linear-gradient(120deg, rgba(150,185,240,.22), rgba(255,255,255,.06))"
-                  : "rgba(10,12,18,.45)",
-              }}
-            >
-              {g.platinum && <span className="plat-edge" style={{ borderRadius: 18 }} />}
-              <SmartImg
-                srcs={[g.media.cover]}
-                className="h-[64px] w-[64px] flex-none rounded-[12px] object-cover"
-                fallback={
-                  <span className="flex h-[64px] w-[64px] flex-none items-center justify-center rounded-[12px] bg-white/10">
-                    <TrophyIcon tier={g.platinum ? "platinum" : "gold"} size={36} glow={g.platinum} />
-                  </span>
-                }
-              />
-              <div className="min-w-0">
-                <div className={`truncate text-[17px] font-medium ${g.platinum ? "metal-text" : ""}`}>{g.title}</div>
-                <div className="mt-1 tabular text-[14px] text-white/60">
-                  {trophyPct(g)}% · {g.trophyProgress?.unlocked}/{g.trophyProgress?.total}
-                </div>
-              </div>
-            </div>
-          ))}
-          {withTrophies.length === 0 && (
-            <div className="text-[17px] text-white/50">同步 Steam 成就后将在此展示奖杯展柜</div>
-          )}
+      {/* Leading Games Cinematic Showcase Strip */}
+      <div className="absolute left-[96px] right-[96px] top-[576px]">
+        <div className="mb-5 flex items-center justify-between">
+          <div className="flex items-center gap-3 text-[20px] font-medium text-white/90">
+            <span className="h-[18px] w-[3px] rounded-full bg-gradient-to-b from-white to-[#7ea9ec]" />
+            <span>奖杯进度领先</span>
+          </div>
+          <span className="text-[15px] text-white/48">按 ✕ 进入完整奖杯柜</span>
         </div>
+
+        {leading.length > 0 ? (
+          <div className="grid grid-cols-5 gap-5">
+            {leading.map((item, cardIdx) => {
+              const waveDelay = `${(cardIdx * 1.15).toFixed(2)}s`;
+              return (
+                <motion.div
+                  key={item.id}
+                  initial={reduced ? false : { opacity: 0, y: 16, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={
+                    reduced
+                      ? { duration: 0 }
+                      : { duration: 0.42, delay: 0.06 + cardIdx * 0.055, ease: [0.2, 0.78, 0.24, 1] }
+                  }
+                  className={`blur-surface relative h-[242px] overflow-hidden rounded-[22px] border p-5 will-change-transform ${
+                    item.platinum ? "sweep sweep-plat border-transparent" : "border-white/10"
+                  }`}
+                  style={{
+                    ["--sweep-delay" as string]: waveDelay,
+                    background: item.platinum
+                      ? "linear-gradient(150deg, rgba(40,68,122,.56), rgba(11,16,30,.8) 70%)"
+                      : "linear-gradient(150deg, rgba(24,30,46,.62), rgba(10,12,20,.78) 70%)",
+                    boxShadow: item.platinum
+                      ? "0 18px 40px rgba(0,0,0,.48), 0 0 28px rgba(115,186,255,.18)"
+                      : "0 14px 34px rgba(0,0,0,.42)",
+                  }}
+                >
+                  {/* Soft full-bleed cover art wash */}
+                  <SmartImg
+                    srcs={[item.hero, item.cover]}
+                    className="absolute inset-0 h-full w-full scale-110 object-cover opacity-28 blur-[12px]"
+                    fallback={null}
+                  />
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        "linear-gradient(180deg, rgba(10,14,24,.32) 0%, rgba(8,11,20,.78) 62%, rgba(6,8,15,.94) 100%)",
+                    }}
+                  />
+                  {item.platinum && (
+                    <span
+                      className="plat-edge"
+                      style={{ borderRadius: 22, ["--edge-delay" as string]: waveDelay }}
+                    />
+                  )}
+
+                  {/* Card content */}
+                  <div className="relative z-10 flex h-full flex-col">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="h-[74px] w-[74px] flex-none overflow-hidden rounded-[14px] border border-white/15 bg-white/8 shadow-[0_10px_24px_rgba(0,0,0,.55)]">
+                        <SmartImg
+                          srcs={[item.cover, item.hero]}
+                          className="h-full w-full object-cover"
+                          style={{ objectPosition: "50% 20%" }}
+                          fallback={
+                            <span className="flex h-full w-full items-center justify-center">
+                              <TrophyIcon tier={item.platinum ? "platinum" : "gold"} size={40} glow={item.platinum} />
+                            </span>
+                          }
+                        />
+                      </div>
+                      <div className="flex flex-col items-end gap-1.5 pt-0.5">
+                        <div className="relative flex items-center justify-center">
+                          {item.platinum && !reduced && (
+                            <motion.span
+                              className="pointer-events-none absolute -inset-3 rounded-full"
+                              animate={{ opacity: [0.35, 0.78, 0.35], scale: [0.92, 1.08, 0.92] }}
+                              transition={{
+                                duration: 3.4,
+                                repeat: Infinity,
+                                ease: "easeInOut",
+                                delay: cardIdx * 0.45,
+                              }}
+                              style={{
+                                background: "radial-gradient(circle, rgba(115,205,255,.45), transparent 68%)",
+                              }}
+                            />
+                          )}
+                          <TrophyIcon
+                            tier={item.platinum ? "platinum" : "gold"}
+                            size={42}
+                            glow={item.platinum}
+                          />
+                        </div>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white/[.08] px-2.5 py-0.5 text-[12px] text-white/70">
+                          <PlatformIcon source={item.source} size={12} />
+                          <span className="tabular">{item.unlocked}/{item.total}</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-auto">
+                      <div
+                        className={`truncate text-[19px] font-semibold leading-snug ${
+                          item.platinum ? "metal-text" : "text-white"
+                        }`}
+                      >
+                        {item.title}
+                      </div>
+                      <div className="mt-3 flex items-center gap-3">
+                        <div className="relative h-[5px] flex-1 overflow-hidden rounded-full bg-white/14">
+                          <motion.div
+                            className="relative h-full overflow-hidden rounded-full"
+                            initial={reduced ? { width: `${item.pct}%` } : { width: "0%" }}
+                            animate={{ width: `${item.pct}%` }}
+                            transition={
+                              reduced
+                                ? { duration: 0 }
+                                : { duration: 0.72, delay: 0.16 + cardIdx * 0.06, ease: [0.2, 0.8, 0.24, 1] }
+                            }
+                            style={{
+                              background: item.platinum
+                                ? "linear-gradient(90deg, #74aef5, #dff2ff, #ffffff)"
+                                : "var(--glow)",
+                              boxShadow: item.platinum ? "0 0 12px rgba(155,212,255,.78)" : undefined,
+                            }}
+                          >
+                            {item.platinum && !reduced && (
+                              <span
+                                className="plat-bar-glint"
+                                style={{ ["--bar-delay" as string]: `${(cardIdx * 0.65).toFixed(2)}s` }}
+                              />
+                            )}
+                          </motion.div>
+                        </div>
+                        <span
+                          className={`tabular text-[19px] font-semibold leading-none ${
+                            item.platinum ? "metal-text" : "text-white/90"
+                          }`}
+                        >
+                          {item.pct}%
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="blur-surface flex h-[150px] items-center justify-center rounded-[22px] border border-white/10 bg-white/[.04] text-[18px] text-white/55">
+            同步平台账号成就后将在此展示奖杯展柜概览
+          </div>
+        )}
       </div>
     </motion.div>
   );
 }
 
+const LIBRARY_SOURCES: GameSource[] = ["steam", "epic", "xbox", "local"];
+
 export function LibraryPreview({ games }: { games: GameView[] }) {
+  const m = useMotion();
+  const reduced = m.focus === 0;
+  const installedCount = games.filter((g) => g.installed).length;
+  const favoriteCount = games.filter((g) => g.favorite).length;
+  const platCount = games.filter((g) => g.platinum).length;
+  const sourceCounts = LIBRARY_SOURCES.map((source) => ({
+    source,
+    count: games.filter((g) => g.source === source).length,
+  })).filter((entry) => entry.count > 0);
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={reduced ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28 }}
-      className="absolute left-[96px] top-[520px]"
+      transition={{ duration: reduced ? 0 : 0.3, ease: [0.2, 0.72, 0.25, 1] }}
+      className="pointer-events-none absolute bottom-[148px] left-[96px] max-w-[920px]"
     >
-      <div className="text-[64px] font-semibold leading-none">游戏库</div>
-      <div className="mt-4 text-[20px] text-white/65">
-        {games.length} 款游戏 · 已安装 {games.filter((g) => g.installed).length} · 收藏{" "}
-        {games.filter((g) => g.favorite).length} · 白金 {games.filter((g) => g.platinum).length}
+      <div className="text-[68px] font-semibold leading-none tracking-tight text-white drop-shadow-[0_10px_28px_rgba(0,0,0,.75)]">
+        游戏库
       </div>
-      <div className="mt-8 flex gap-3">
-        {games.slice(0, 9).map((g) => (
-          <div key={g.id} className="h-[150px] w-[100px] overflow-hidden rounded-[8px] shadow-xl">
-            <SmartImg
-              srcs={[g.media.cover]}
-              alt={g.title}
-              className="h-full w-full scale-[1.03] object-cover object-[50%_18%]"
-              fallback={
-                <div
-                  className="flex h-full w-full items-end p-2 text-[12px] font-semibold leading-tight"
-                  style={{ background: "linear-gradient(150deg,#3a4a6b,#151b2b)" }}
-                >
-                  {g.title}
-                </div>
-              }
-            />
+
+      {/* Primary compact frosted glass stat capsules */}
+      <div className="mt-6 flex flex-wrap items-center gap-3.5">
+        <div
+          className="blur-surface flex items-center gap-2.5 rounded-full border border-white/14 px-5 py-2.5 shadow-[0_12px_28px_rgba(0,0,0,.45)]"
+          style={{ background: "rgba(10,16,30,.68)" }}
+        >
+          <span className="tabular text-[26px] font-semibold leading-none text-white">{games.length}</span>
+          <span className="text-[16px] text-white/68">全部游戏</span>
+        </div>
+
+        <div
+          className="blur-surface flex items-center gap-2.5 rounded-full border border-white/14 px-5 py-2.5 shadow-[0_12px_28px_rgba(0,0,0,.45)]"
+          style={{ background: "rgba(10,16,30,.68)" }}
+        >
+          <span className="tabular text-[26px] font-semibold leading-none text-white">{installedCount}</span>
+          <span className="text-[16px] text-white/68">已安装</span>
+        </div>
+
+        {favoriteCount > 0 && (
+          <div
+            className="blur-surface flex items-center gap-2.5 rounded-full border border-white/14 px-5 py-2.5 shadow-[0_12px_28px_rgba(0,0,0,.45)]"
+            style={{ background: "rgba(10,16,30,.68)" }}
+          >
+            <span className="tabular text-[26px] font-semibold leading-none text-white">{favoriteCount}</span>
+            <span className="text-[16px] text-white/68">收藏</span>
           </div>
-        ))}
+        )}
+
+        <div
+          className="blur-surface flex items-center gap-2.5 rounded-full border border-[#9fd4ff]/35 px-5 py-2.5 shadow-[0_12px_30px_rgba(0,0,0,.48),0_0_20px_rgba(110,190,255,.16)]"
+          style={{ background: "linear-gradient(135deg, rgba(24,42,80,.78), rgba(10,16,30,.72))" }}
+        >
+          <TrophyIcon tier="platinum" size={26} glow={platCount > 0} dim={platCount === 0} />
+          <span className={`tabular text-[26px] font-semibold leading-none ${platCount > 0 ? "metal-text" : "text-white/70"}`}>
+            {platCount}
+          </span>
+        </div>
       </div>
+
+      {/* Subtle platform breakdown chips */}
+      {sourceCounts.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          {sourceCounts.map(({ source, count }) => (
+            <span
+              key={source}
+              className="blur-surface inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/45 px-3.5 py-1.5 text-[14.5px] text-white/75"
+            >
+              <PlatformIcon source={source} size={14} className="text-white/85" />
+              <span>{SOURCE_NAME[source]}</span>
+              <span className="tabular font-semibold text-white">{count}</span>
+            </span>
+          ))}
+        </div>
+      )}
     </motion.div>
   );
 }

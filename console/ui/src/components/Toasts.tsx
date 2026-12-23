@@ -4,12 +4,40 @@ import { useToasts } from "../lib/toast";
 import { TrophyIcon, TIER_NAME } from "./TrophyIcon";
 import { SmartImg } from "./SmartImg";
 
+const TROPHY_TOAST_STYLE: Record<
+  "bronze" | "silver" | "gold" | "platinum",
+  { border: string; glow: string; bg: string }
+> = {
+  bronze: {
+    border: "rgba(224,142,86,.35)",
+    glow: "0 16px 40px rgba(0,0,0,.55), 0 0 24px rgba(210,120,65,.18)",
+    bg: "linear-gradient(120deg, rgba(38,24,18,.94), rgba(16,18,26,.92))",
+  },
+  silver: {
+    border: "rgba(210,224,242,.36)",
+    glow: "0 16px 40px rgba(0,0,0,.55), 0 0 26px rgba(190,210,235,.22)",
+    bg: "linear-gradient(120deg, rgba(28,33,44,.94), rgba(14,17,24,.92))",
+  },
+  gold: {
+    border: "rgba(255,212,110,.48)",
+    glow: "0 16px 42px rgba(0,0,0,.58), 0 0 30px rgba(240,185,60,.28)",
+    bg: "linear-gradient(120deg, rgba(46,35,16,.95), rgba(16,18,26,.94))",
+  },
+  platinum: {
+    border: "rgba(170,210,255,.55)",
+    glow: "0 18px 46px rgba(80,130,220,.38)",
+    bg: "linear-gradient(120deg, rgba(22,32,56,.96), rgba(10,14,24,.95))",
+  },
+};
+
 export function Toasts() {
   const list = useToasts();
   return (
     <div className="pointer-events-none absolute right-[104px] top-[134px] z-[60] flex flex-col items-end gap-3.5">
       <AnimatePresence>
-        {list.map((t) => (
+        {list.map((t) => {
+          const tierStyle = t.kind === "trophy" ? TROPHY_TOAST_STYLE[t.tier ?? "bronze"] : null;
+          return (
           <motion.div
             key={t.id}
             layout
@@ -22,8 +50,12 @@ export function Toasts() {
               <Platinum t={t} />
             ) : (
               <div
-                className="blur-surface flex w-[520px] items-center gap-5 rounded-[20px] border border-white/10 px-5 py-4 shadow-2xl"
-                style={{ background: "rgba(18,21,30,.9)" }}
+                className="blur-surface flex w-[520px] items-center gap-5 rounded-[20px] border px-5 py-4"
+                style={{
+                  background: tierStyle ? tierStyle.bg : "rgba(18,21,30,.9)",
+                  borderColor: tierStyle ? tierStyle.border : "rgba(255,255,255,.1)",
+                  boxShadow: tierStyle ? tierStyle.glow : "0 20px 50px rgba(0,0,0,.5)",
+                }}
               >
                 {t.kind === "trophy" ? (
                   <SmartImg
@@ -31,7 +63,7 @@ export function Toasts() {
                     className="h-[68px] w-[68px] rounded-[12px] object-cover"
                     fallback={
                       <span className="flex h-[68px] w-[68px] items-center justify-center rounded-[12px] bg-white/8">
-                        <TrophyIcon tier={t.tier ?? "bronze"} size={46} />
+                        <TrophyIcon tier={t.tier ?? "bronze"} size={48} glow={t.tier === "gold" || t.tier === "platinum"} />
                       </span>
                     }
                   />
@@ -45,15 +77,22 @@ export function Toasts() {
                   </span>
                 )}
                 <div className="min-w-0 flex-1">
-                  {t.kind === "trophy" && <div className="text-[15px] text-white/60">你获得了一个奖杯</div>}
+                  {t.kind === "trophy" && (
+                    <div className="text-[15px] text-white/65">
+                      获得{TIER_NAME[t.tier ?? "bronze"]}
+                    </div>
+                  )}
                   <div className="truncate text-[21px] font-medium">{t.title}</div>
                   {t.body && <div className="truncate text-[16px] text-white/55">{t.body}</div>}
                 </div>
-                {t.kind === "trophy" && t.tier && <TrophyIcon tier={t.tier} size={40} />}
+                {t.kind === "trophy" && t.tier && (
+                  <TrophyIcon tier={t.tier} size={44} glow={t.tier === "gold" || t.tier === "platinum"} />
+                )}
               </div>
             )}
           </motion.div>
-        ))}
+          );
+        })}
       </AnimatePresence>
     </div>
   );

@@ -20,6 +20,8 @@ import {
   type StorageSummary,
 } from "../lib/bridge";
 import { useActions } from "../lib/input";
+import { useTabIndicator } from "../lib/useTabIndicator";
+import { useSettings } from "../lib/settings";
 import { sfx } from "../lib/sound";
 import { toast } from "../lib/toast";
 import { formatBytes, SOURCE_NAME } from "./HomeInfo";
@@ -77,6 +79,8 @@ interface StorageRow {
 /** 下载与存储: Steam live download/update queue, real drive breakdown, game size ranking & safe uninstall. */
 export function Downloads({ nav }: { nav: Nav }) {
   const snapshot = useAppSnapshot();
+  const { s } = useSettings();
+  const reduced = s.motion === "reduced";
   const [tab, setTab] = useState(0);
   const [i, setI] = useState(0);
   const [dlSnap, setDlSnap] = useState<DownloadsSnapshot | null>(null);
@@ -144,6 +148,7 @@ export function Downloads({ nav }: { nav: Nav }) {
     return items.filter((d) => d.kind === "install" || (active && d.gameId === active.gameId));
   }, [items]);
   const updates = useMemo(() => items.filter((d) => d.kind === "update"), [items]);
+  const tabIndicator = useTabIndicator(tab, `${s.textSize}-${installs.length}-${updates.length}`);
 
   const controlMap = useMemo(() => {
     const map = new Map<DownloadActionKind, DownloadControl>();
@@ -367,17 +372,25 @@ export function Downloads({ nav }: { nav: Nav }) {
         <StatusCluster />
       </div>
 
-      <div className="absolute left-[96px] right-[96px] top-[128px] flex h-[64px] items-end gap-12 border-b border-white/12">
+      <div
+        ref={tabIndicator.containerRef}
+        className="absolute left-[96px] right-[96px] top-[128px] flex h-[64px] items-end gap-12 border-b border-white/12"
+      >
         {TABS.map((t, k) => (
           <button
             key={t}
+            ref={tabIndicator.setItemRef(k)}
             onClick={() => {
               sfx.tab();
               setTab(k);
               setI(0);
             }}
-            className="relative pb-4 text-[23px]"
-            style={{ color: tab === k ? "#fff" : "rgba(255,255,255,.55)", fontWeight: tab === k ? 600 : 400 }}
+            className="relative cursor-pointer pb-4 text-[23px]"
+            style={{
+              color: tab === k ? "#fff" : "rgba(255,255,255,.55)",
+              fontWeight: tab === k ? 600 : 400,
+              transition: "color 200ms ease",
+            }}
           >
             {t}
             {k === 0 && installs.length > 0 && (
@@ -386,9 +399,17 @@ export function Downloads({ nav }: { nav: Nav }) {
             {k === 1 && updates.length > 0 && (
               <span className="ml-2 rounded-full bg-[color:var(--glow)] px-2 text-[13px] font-semibold text-black">{updates.length}</span>
             )}
-            {tab === k && <motion.span layoutId="dl-tab" className="absolute -bottom-px left-0 right-0 h-[3px] rounded-full bg-white" />}
           </button>
         ))}
+        {tabIndicator.rect.ready && (
+          <motion.span
+            className="pointer-events-none absolute -bottom-px left-0 h-[3px] rounded-full bg-white"
+            initial={false}
+            animate={{ x: tabIndicator.rect.x, width: tabIndicator.rect.w }}
+            transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 34, mass: 0.85 }}
+            style={{ boxShadow: "0 0 12px rgba(255,255,255,.45)" }}
+          />
+        )}
         {!snapshot.online && (
           <span className="mb-4 ml-auto flex items-center gap-2 rounded-full bg-amber-300/15 px-4 py-1.5 text-[16px] text-amber-200">
             <WifiOff size={17} /> 网络不可用 · 下载已暂停

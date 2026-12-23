@@ -15,7 +15,7 @@ import { Backdrop } from "../components/Backdrop";
 import { PlatformIcon, type PlatformIconSource } from "../components/PlatformIcon";
 import { RunningChip, StatusCluster } from "../components/RunningChip";
 import { SmartImg } from "../components/SmartImg";
-import { TrophyIcon, TIER_NAME, rarityLabel } from "../components/TrophyIcon";
+import { RarityIcon, TrophyIcon, TIER_NAME, rarityLabel } from "../components/TrophyIcon";
 import { HintBar } from "../components/Glyph";
 import {
   api,
@@ -354,6 +354,11 @@ export function Trophies({ gameId, nav }: { gameId?: string; nav: Nav }) {
     if (a === next) idx < list.length - 1 ? (sfx.tick(next), setI(idx + 1)) : sfx.edge();
     if (a === prev) idx > 0 ? (sfx.tick(prev), setI(idx - 1)) : (sfx.move("up"), setHead(filter), setZone("head"));
     if (a === "up" && horizontal) (sfx.move("up"), setHead(filter), setZone("head"));
+    if (a === "confirm" && focused) {
+      if (focused.tier === "platinum" && focused.unlocked) doPreviewPlat();
+      else if (focused.unlocked) sfx.trophy(focused.tier);
+      else sfx.edge();
+    }
     if (a === "l1" || a === "r1") (sfx.tab(), setFilter((f) => (f + (a === "l1" ? 2 : 1)) % 3), setI(0));
     if (a === "square") doRefresh();
     if (a === "triangle" && plat) doPreviewPlat();
@@ -480,33 +485,34 @@ export function Trophies({ gameId, nav }: { gameId?: string; nav: Nav }) {
         )}
       </div>
 
-      {/* Right 4-Tier Counters */}
+      {/* Right 4-Tier Counters: concise Icon + Count */}
       {totalReal > 0 && (
-        <div className="absolute right-[104px] top-[172px] flex gap-10">
+        <div className="blur-surface absolute right-[104px] top-[174px] flex items-center gap-8 rounded-[22px] border border-white/10 bg-white/[.04] px-7 py-4">
           {TIERS.map((tier) => (
-            <div key={tier} className="flex items-center gap-3.5">
+            <button
+              key={tier}
+              type="button"
+              title={TIER_NAME[tier]}
+              onClick={() => sfx.trophy(tier)}
+              className="flex cursor-pointer items-center gap-3 rounded-xl px-1.5 py-1 transition-transform hover:scale-105 active:scale-95 focus:outline-none"
+            >
               <TrophyIcon
                 tier={tier}
-                size={50}
+                size={46}
                 dim={tierStats[tier].earned === 0}
-                glow={tier === "platinum" && plat}
+                glow={tier === "platinum" ? plat : tierStats[tier].earned > 0 && tier === "gold"}
               />
-              <div>
-                <div
-                  className={`tabular text-[29px] font-medium leading-none ${
-                    tier === "platinum" && plat ? "metal-text" : "text-white"
-                  }`}
-                >
-                  {tierStats[tier].earned}
-                  <span className="text-[19px] font-normal text-[color:var(--faint)]">
-                    /{tierStats[tier].total}
-                  </span>
-                </div>
-                <div className="mt-1.5 text-[17px] text-[color:var(--dim)]">
-                  {TIER_NAME[tier].replace("奖杯", "")}
-                </div>
+              <div
+                className={`tabular text-[30px] font-semibold leading-none ${
+                  tier === "platinum" && plat ? "metal-text" : "text-white"
+                }`}
+              >
+                {tierStats[tier].earned}
+                <span className="text-[18px] font-normal text-[color:var(--faint)]">
+                  /{tierStats[tier].total}
+                </span>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       )}
@@ -648,7 +654,16 @@ export function Trophies({ gameId, nav }: { gameId?: string; nav: Nav }) {
                       focused={zone === "list" && n === idx}
                       h={rowH}
                       onMouseEnter={() => (setZone("list"), setI(n))}
-                      onClick={() => (setZone("list"), setI(n))}
+                      onClick={() => {
+                        setZone("list");
+                        setI(n);
+                        if (tr.unlocked) {
+                          if (tr.tier === "platinum") doPreviewPlat();
+                          else sfx.trophy(tr.tier);
+                        } else {
+                          sfx.edge();
+                        }
+                      }}
                     />
                   ))}
                 </div>
@@ -695,7 +710,16 @@ export function Trophies({ gameId, nav }: { gameId?: string; nav: Nav }) {
                       w={cardW}
                       focused={zone === "list" && n === idx}
                       onMouseEnter={() => (setZone("list"), setI(n))}
-                      onClick={() => (setZone("list"), setI(n))}
+                      onClick={() => {
+                        setZone("list");
+                        setI(n);
+                        if (tr.unlocked) {
+                          if (tr.tier === "platinum") doPreviewPlat();
+                          else sfx.trophy(tr.tier);
+                        } else {
+                          sfx.edge();
+                        }
+                      }}
                     />
                   ))}
                 </div>
@@ -730,10 +754,15 @@ function TrophyArt({ t, size, radius = 14 }: { t: DisplayTrophy; size: number; r
   if (t.hidden && !t.unlocked) {
     return (
       <span
-        className="flex flex-none items-center justify-center bg-white/[.08] text-white/60"
-        style={{ width: size, height: size, borderRadius: radius }}
+        className="flex flex-none items-center justify-center bg-white/[.08]"
+        style={{
+          width: size,
+          height: size,
+          borderRadius: radius,
+          background: "radial-gradient(circle at 50% 42%, rgba(255,255,255,.14), rgba(255,255,255,.04) 70%)",
+        }}
       >
-        <Lock size={Math.round(size * 0.36)} />
+        <TrophyIcon tier={t.tier} size={Math.round(size * 0.68)} hidden />
       </span>
     );
   }
@@ -829,6 +858,7 @@ function TrophyRow({
           {t.globalPercent !== null && (
             <>
               <span className="h-1 w-1 rounded-full bg-current opacity-55" />
+              <RarityIcon percent={t.globalPercent} size={15} />
               <span>
                 {fmtPct(t.globalPercent)} · {rarityLabel(t.globalPercent)}
               </span>
@@ -954,7 +984,10 @@ function Detail({
               <>
                 <div className="flex justify-between text-[18px] text-[color:var(--dim)]">
                   <span>{fmtPct(t.globalPercent)} 的玩家获得</span>
-                  <span className="font-medium text-white">{rarityLabel(t.globalPercent)}</span>
+                  <span className="inline-flex items-center gap-2 font-medium text-white">
+                    <RarityIcon percent={t.globalPercent} size={16} />
+                    <span>{rarityLabel(t.globalPercent)}</span>
+                  </span>
                 </div>
                 <div className="mt-2.5 h-[6px] overflow-hidden rounded-full bg-white/15">
                   <div

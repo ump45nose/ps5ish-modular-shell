@@ -1,3 +1,4 @@
+import { CloudDownload, HardDrive } from "lucide-react";
 import type { AccountProvider, GameSource } from "../lib/bridge";
 
 export type PlatformIconSource = GameSource | AccountProvider;
@@ -54,6 +55,33 @@ export function PlatformIcon({ source, size = 18, className = "", title }: Platf
           <path d="M8 20h8" />
           <path d="M12 16v4" />
         </svg>
+      )}
+    </span>
+  );
+}
+
+export interface InstallStatusIconProps {
+  installed: boolean;
+  size?: number;
+  className?: string;
+}
+
+/** Compact monochrome icon indicating local install state (installed on drive vs cloud/uninstalled). */
+export function InstallStatusIcon({ installed, size = 16, className = "" }: InstallStatusIconProps) {
+  const label = installed ? "已安装" : "未安装";
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      data-install-status={installed ? "installed" : "uninstalled"}
+      className={`inline-flex flex-none items-center justify-center align-middle ${className}`}
+      style={{ width: size, height: size }}
+    >
+      {installed ? (
+        <HardDrive size={size} strokeWidth={1.9} aria-hidden="true" />
+      ) : (
+        <CloudDownload size={size} strokeWidth={1.9} aria-hidden="true" />
       )}
     </span>
   );

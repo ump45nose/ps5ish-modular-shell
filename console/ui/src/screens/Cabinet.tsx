@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Settings } from "lucide-react";
 import { PlatformIcon } from "../components/PlatformIcon";
+import { PlatinumVitrineParticles } from "../components/PlatinumParticles";
 import { SmartImg } from "../components/SmartImg";
-import { TrophyIcon, TIER_NAME, rarityLabel } from "../components/TrophyIcon";
+import { RarityIcon, TrophyIcon, TrophyLevelBadge, TIER_NAME, rarityLabel, trophyLevelTier } from "../components/TrophyIcon";
 import { HintBar } from "../components/Glyph";
 import { api, isTauriRuntime, onInvalidatedDomain, onTrophiesUnlocked, useAppSnapshot, type AccountProvider, type AccountView, type CabinetGame, type CabinetView, type GameView, type TrophyDisplayTier } from "../lib/bridge";
 import { useActions } from "../lib/input";
+import { useTabIndicator } from "../lib/useTabIndicator";
+import { useSettings } from "../lib/settings";
 import { sfx } from "../lib/sound";
 import { celebrate } from "../lib/toast";
 import type { Nav } from "../App";
@@ -54,6 +57,8 @@ const fmtPct = (p: number | null) => (p === null || Number.isNaN(p) ? "—" : p 
 /** 奖杯柜: real trophy level (15/30/90/300 & 600/lvl), cross-platform filter, platinum showcase, all games, recent feed & rarest. */
 export function Cabinet({ nav }: { nav: Nav }) {
   const snapshot = useAppSnapshot();
+  const { s } = useSettings();
+  const reduced = s.motion === "reduced";
   const [cabinet, setCabinet] = useState<CabinetView | null>(null);
   const [accounts, setAccounts] = useState<AccountView[]>([]);
   const [loading, setLoading] = useState(true);
@@ -63,6 +68,7 @@ export function Cabinet({ nav }: { nav: Nav }) {
   const [zone, setZone] = useState<"tabs" | "filters" | "content">("content");
   const [row, setRow] = useState(0);
   const [i, setI] = useState(0);
+  const tabIndicator = useTabIndicator(tab, s.textSize);
 
   const gamesById = useMemo(() => new Map(snapshot.games.map((g) => [g.id, g])), [snapshot.games]);
   const cabinetTitlesById = useMemo(
@@ -231,10 +237,43 @@ export function Cabinet({ nav }: { nav: Nav }) {
     sfx.confirm();
     if (isTauriRuntime()) void api.trophiesPreviewPlatinum(cg.gameId).catch(() => {});
     else {
-      const game = gamesById.get(cg.gameId);
-      if (game) celebrate.show({ game, date: cg.platinumAt?.slice(0, 10) || "白金达成", replay: true, totalTrophies: cg.total });
+      const pf = resolvePlatform(cg.platform, cg.gameId);
+      const fallbackGame: GameView = {
+        id: cg.gameId,
+        source: pf === "epic" || pf === "xbox" ? pf : "steam",
+        title: resolveGameTitle(cg.gameId, cg.title),
+        genres: [],
+        installed: false,
+        canStart: false,
+        canInstall: false,
+        favorite: false,
+        playtimeSeconds: 0,
+        lastPlayedAt: null,
+        sizeBytes: null,
+        platinum: true,
+        trophyProgress: { unlocked: cg.unlocked, total: cg.total },
+        media: {
+          cover: cg.cover ?? null,
+          hero: cg.cover ?? null,
+          logo: null,
+          trailer: null,
+          theme: null,
+          wallpapers: [],
+        },
+      };
+      const game = gamesById.get(cg.gameId) ?? fallbackGame;
+      const hasTiers = (cg.gold ?? 0) + (cg.silver ?? 0) + (cg.bronze ?? 0) > 0;
+      celebrate.show({
+        game,
+        date: cg.platinumAt?.slice(0, 10) || "白金达成",
+        replay: true,
+        totalTrophies: cg.total,
+        tierCounts: hasTiers
+          ? { gold: cg.gold ?? 0, silver: cg.silver ?? 0, bronze: cg.bronze ?? 0 }
+          : undefined,
+      });
     }
-  }, [gamesById]);
+  }, [gamesById, resolveGameTitle]);
 
   useActions((a) => {
     if (a === "quick" || a === "power") return false;
@@ -310,7 +349,9 @@ export function Cabinet({ nav }: { nav: Nav }) {
       }
       const targetId = tab === 0 ? near[i]?.gameId : tab === 1 ? all[i]?.gameId : tab === 2 ? recent[i]?.gameId : rare[i]?.gameId;
       if (!targetId) return sfx.edge();
-      sfx.open();
+      if (tab === 2 && recent[i]) sfx.trophy(recent[i].trophy.tier);
+      else if (tab === 3 && rare[i]) sfx.trophy(rare[i].trophy.tier);
+      else sfx.open();
       nav.go("trophies", { gameId: targetId });
     }
   });
@@ -344,27 +385,75 @@ export function Cabinet({ nav }: { nav: Nav }) {
         </div>
       </div>
 
-      <div className="absolute right-[96px] top-[78px] flex gap-10">
+      {/* Right 4-Tier Counters: concise Icon + Number (clickable to audition tier SFX) */}
+      <div className="blur-surface absolute right-[96px] top-[76px] flex items-center gap-9 rounded-[24px] border border-white/10 bg-white/[.04] px-8 py-4 shadow-[0_14px_38px_rgba(0,0,0,.35)]">
         {TIERS.map((t) => (
-          <div key={t} className="flex items-center gap-3.5">
-            <TrophyIcon tier={t} size={52} glow={t === "platinum" && counts.platinum > 0} />
-            <div>
-              <div className={`tabular text-[32px] font-semibold leading-none ${t === "platinum" && counts.platinum > 0 ? "metal-text" : ""}`}>{counts[t]}</div>
-              <div className="mt-1.5 text-[14px] text-white/55">{TIER_NAME[t].replace("奖杯", "")}</div>
-            </div>
-          </div>
+          <button
+            key={t}
+            type="button"
+            title={TIER_NAME[t]}
+            onClick={() => sfx.trophy(t)}
+            className="flex cursor-pointer items-center gap-3 rounded-xl px-1 py-0.5 transition-transform hover:scale-105 active:scale-95 focus:outline-none"
+          >
+            <TrophyIcon
+              tier={t}
+              size={48}
+              glow={t === "platinum" ? counts.platinum > 0 : t === "gold" && counts.gold > 0}
+            />
+            <span
+              className={`tabular text-[34px] font-semibold leading-none ${
+                t === "platinum" && counts.platinum > 0 ? "metal-text" : "text-white"
+              }`}
+            >
+              {counts[t]}
+            </span>
+          </button>
         ))}
       </div>
 
-      <div className="absolute left-[96px] right-[96px] top-[226px] flex h-[64px] items-end justify-between gap-6 border-b border-white/12">
-        <div className="flex items-end gap-12">
-          {TABS.map((t, k) => (
-            <button key={t} onClick={() => (sfx.tab(), setTab(k), setZone("content"), setI(0), setRow(0))} className="relative pb-4 text-[23px]" style={{ color: tab === k ? "#fff" : "rgba(255,255,255,.55)", fontWeight: tab === k ? 600 : 400 }}>
-              {t}
-              {tab === k && <motion.span layoutId="cab-tab" className="absolute -bottom-px left-0 right-0 h-[3px] rounded-full bg-white" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
-              {zone === "tabs" && tab === k && <span className="focus-ring" style={{ inset: "-6px -16px 8px", ["--r" as string]: "12px" }} />}
-            </button>
-          ))}
+      {/* Unified Horizontal-Underline Tab Bar + Platform Filters */}
+      <div className="absolute left-[96px] right-[96px] top-[224px] flex h-[64px] items-end justify-between gap-6 border-b border-white/12">
+        <div ref={tabIndicator.containerRef} className="relative flex items-end gap-12">
+          {TABS.map((t, k) => {
+            const active = tab === k;
+            const focusedTab = zone === "tabs" && active;
+            return (
+              <button
+                key={t}
+                type="button"
+                ref={tabIndicator.setItemRef(k)}
+                onClick={() => (sfx.tab(), setTab(k), setZone("content"), setI(0), setRow(0))}
+                className="relative cursor-pointer pb-4 text-[23px] outline-none focus:outline-none focus-visible:outline-none"
+                style={{
+                  color: active ? "#fff" : "rgba(255,255,255,.55)",
+                  fontWeight: active ? 600 : 400,
+                  textShadow: focusedTab ? "0 0 16px rgba(190,220,255,.7)" : undefined,
+                  transition: "color 200ms ease, text-shadow 200ms ease",
+                }}
+              >
+                {t}
+              </button>
+            );
+          })}
+          {tabIndicator.rect.ready && (
+            <motion.span
+              data-cab-tab-indicator
+              className="pointer-events-none absolute -bottom-px left-0 h-[3px] rounded-full bg-white"
+              initial={false}
+              animate={{
+                x: tabIndicator.rect.x,
+                width: tabIndicator.rect.w,
+                scaleY: zone === "tabs" ? 1.35 : 1,
+              }}
+              transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 34, mass: 0.85 }}
+              style={{
+                boxShadow:
+                  zone === "tabs"
+                    ? "0 0 18px rgba(255,255,255,.95), 0 0 6px #ffffff"
+                    : "0 0 12px rgba(255,255,255,.45)",
+              }}
+            />
+          )}
         </div>
 
         <div className="flex items-center gap-2 pb-3" role="group" aria-label="平台筛选">
@@ -374,8 +463,9 @@ export function Cabinet({ nav }: { nav: Nav }) {
             return (
               <button
                 key={pf.id}
+                type="button"
                 onClick={() => (sfx.tab(), applyPlatformFilter(pf.id))}
-                className={`relative inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-1.5 text-[15px] transition-colors ${
+                className={`relative inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-1.5 text-[15px] outline-none transition-colors focus:outline-none ${
                   active
                     ? "border-white bg-white font-semibold text-[#060912]"
                     : "border-white/12 bg-white/[.06] font-medium text-white/70 hover:bg-white/12 hover:text-white"
@@ -398,7 +488,7 @@ export function Cabinet({ nav }: { nav: Nav }) {
         </div>
       ) : (
         <AnimatePresence mode="wait">
-          <motion.div key={`${tab}-${platformFilter}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }} className="absolute inset-x-0 bottom-[100px] top-[320px]">
+          <motion.div key={`${tab}-${platformFilter}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }} className="absolute inset-x-0 bottom-[86px] top-[308px]">
             {tab === 0 && (
               all.length === 0 ? (
                 <EmptyTab
@@ -409,42 +499,81 @@ export function Cabinet({ nav }: { nav: Nav }) {
                 />
               ) : (
                 <>
-                  <div className="px-[96px] text-[20px] font-medium">白金展柜 <span className="ml-2 text-[16px] font-normal text-white/50">{plats.length} 座{plats.length > 0 ? " · ✕ 重温白金时刻 · △ 查看奖杯" : ""}</span></div>
-                  <div className="relative mt-4 flex gap-8 px-[96px]">
-                    {Array.from({ length: SHELF_SLOTS }, (_, slotIdx) => {
-                      const realIdx = shelfStart + slotIdx;
-                      const cg = plats[realIdx];
-                      return cg ? (
-                        <Pedestal key={cg.gameId} cg={cg} game={gamesById.get(cg.gameId)} focused={f(realIdx, 0)} onClick={() => (setRow(0), setI(realIdx), setZone("content"), replayPlatinum(cg))} />
-                      ) : (
-                        <EmptySlot key={slotIdx} />
-                      );
-                    })}
-                    <div className="pointer-events-none absolute bottom-[86px] left-[60px] right-[60px] h-[14px] rounded-full" style={{ background: "linear-gradient(90deg, transparent, rgba(180,205,255,.25), transparent)", filter: "blur(6px)" }} />
+                  <div className="flex items-center justify-between px-[96px]">
+                    <div className="flex items-center gap-3 text-[20px] font-medium">
+                      <span className="h-[18px] w-[3px] rounded-full bg-gradient-to-b from-white to-[#7ea9ec]" />
+                      <span>白金展柜</span>
+                      <span className="tabular rounded-full bg-white/[.08] px-2.5 py-0.5 text-[14px] font-medium text-white/75">
+                        {plats.length}
+                      </span>
+                    </div>
+                    {plats.length > 0 && (
+                      <span className="text-[15px] text-white/48">
+                        ✕ 重温白金时刻 · △ 查看奖杯详情
+                        {plats.length > SHELF_SLOTS ? ` · ${i + 1}/${plats.length}` : ""}
+                      </span>
+                    )}
                   </div>
-                  <div className="mt-6 px-[96px] text-[20px] font-medium">即将白金</div>
-                  <div className="mt-4 flex gap-5 px-[96px]">
+
+                  {/* Illuminated Museum Collector Showcase Row */}
+                  <div className="relative mt-4 px-[96px]">
+                    <div className="grid grid-cols-5 gap-6">
+                      {Array.from({ length: SHELF_SLOTS }, (_, slotIdx) => {
+                        const realIdx = shelfStart + slotIdx;
+                        const cg = plats[realIdx];
+                        return cg ? (
+                          <Pedestal
+                            key={cg.gameId}
+                            cg={cg}
+                            game={gamesById.get(cg.gameId)}
+                            title={resolveGameTitle(cg.gameId, cg.title)}
+                            focused={f(realIdx, 0)}
+                            particles={s.particles}
+                            reduced={reduced}
+                            onClick={() => (setRow(0), setI(realIdx), setZone("content"), replayPlatinum(cg))}
+                          />
+                        ) : (
+                          <EmptySlot key={slotIdx} />
+                        );
+                      })}
+                    </div>
+                    {/* Subtle luminous floor reflection bar under display cases */}
+                    <div
+                      className="pointer-events-none mx-auto mt-3 h-[2px] w-[88%] rounded-full"
+                      style={{
+                        background:
+                          "linear-gradient(90deg, transparent, rgba(165,205,255,.35) 28%, rgba(255,255,255,.5) 50%, rgba(165,205,255,.35) 72%, transparent)",
+                        boxShadow: "0 0 18px rgba(140,190,255,.35)",
+                      }}
+                    />
+                  </div>
+
+                  <div className="mt-5 flex items-center gap-3 px-[96px] text-[19px] font-medium text-white/90">
+                    <span className="h-[16px] w-[3px] rounded-full bg-white/45" />
+                    <span>即将白金</span>
+                  </div>
+                  <div className="mt-3.5 flex gap-5 px-[96px]">
                     {near.length ? near.map((cg, n) => {
                       const game = gamesById.get(cg.gameId), p = gamePct(cg);
                       const pf = resolvePlatform(cg.platform, cg.gameId);
                       return (
-                        <div key={cg.gameId} onClick={() => (setRow(1), setI(n), setZone("content"), sfx.open(), nav.go("trophies", { gameId: cg.gameId }))} className={`relative flex w-[330px] cursor-pointer items-center gap-4 rounded-[18px] bg-white/[.06] p-4 ${f(n, 1) ? "pop" : ""}`} style={{ ["--r" as string]: "18px" }}>
+                        <div key={cg.gameId} onClick={() => (setRow(1), setI(n), setZone("content"), sfx.open(), nav.go("trophies", { gameId: cg.gameId }))} className={`blur-surface relative flex w-[330px] cursor-pointer items-center gap-4 rounded-[18px] border border-white/10 bg-white/[.05] p-3.5 transition-colors hover:bg-white/[.08] ${f(n, 1) ? "pop" : ""}`} style={{ ["--r" as string]: "18px" }}>
                           <ProgressRing value={p / 100}>
-                            <SmartImg srcs={[game?.media.cover, game?.media.hero, cg.cover]} className="h-[58px] w-[58px] rounded-full object-cover" style={{ objectPosition: "50% 22%" }} fallback={<span className="flex h-[58px] w-[58px] items-center justify-center rounded-full bg-white/10"><TrophyIcon tier="gold" size={30} /></span>} />
+                            <SmartImg srcs={[game?.media.cover, game?.media.hero, cg.cover]} className="h-[54px] w-[54px] rounded-full object-cover" style={{ objectPosition: "50% 22%" }} fallback={<span className="flex h-[54px] w-[54px] items-center justify-center rounded-full bg-white/10"><TrophyIcon tier="gold" size={28} /></span>} />
                           </ProgressRing>
                           <div className="min-w-0">
-                            <div className="truncate text-[18px] font-medium">{resolveGameTitle(cg.gameId, cg.title)}</div>
+                            <div className="truncate text-[17px] font-medium">{resolveGameTitle(cg.gameId, cg.title)}</div>
                             <div className="mt-0.5 flex items-center gap-1.5 text-[13px] text-white/50">
                               <PlatformIcon source={pf} size={13} />
                               <span className="truncate">{PLATFORM_TAG_LABEL[pf]}</span>
                             </div>
-                            <div className="mt-0.5 text-[14px] text-white/60">{p}% · 还差 {Math.max(0, cg.total - cg.unlocked)} 个</div>
+                            <div className="mt-0.5 text-[14px] text-white/62">{p}% · 还差 {Math.max(0, cg.total - cg.unlocked)} 个</div>
                           </div>
                           {f(n, 1) && <span className="focus-ring" style={{ inset: -6 }} />}
                         </div>
                       );
                     }) : (
-                      <div className="py-5 text-[17px] text-white/45">当前筛选范围内暂无进度达到 60% 且未白金的游戏。</div>
+                      <div className="py-4 text-[16px] text-white/45">当前筛选范围内暂无进度达到 60% 且未白金的游戏。</div>
                     )}
                   </div>
                 </>
@@ -501,7 +630,7 @@ export function Cabinet({ nav }: { nav: Nav }) {
                   const month = t.unlockedAt?.slice(0, 7) ?? "";
                   const showMonth = n === 0 || (recent[n - 1].trophy.unlockedAt?.slice(0, 7) ?? "") !== month;
                   return (
-                    <div key={`${entry.gameId}:${t.apiName}`} onClick={() => (setI(n), setZone("content"), sfx.open(), nav.go("trophies", { gameId: entry.gameId }))} className="flex flex-none cursor-pointer items-center gap-6">
+                    <div key={`${entry.gameId}:${t.apiName}`} onClick={() => (setI(n), setZone("content"), sfx.trophy(t.tier), nav.go("trophies", { gameId: entry.gameId }))} className="flex flex-none cursor-pointer items-center gap-6">
                       <div className="w-[110px] text-right text-[16px] text-white/55">{showMonth ? month : ""}</div>
                       <div className="relative flex h-[82px] w-[2px] items-center justify-center bg-white/12"><span className="absolute h-3 w-3 rounded-full bg-white" /></div>
                       <div className={`relative flex h-[82px] flex-1 items-center gap-5 rounded-[16px] px-5 ${f(n) ? "pop" : ""}`} style={{ background: f(n) ? "rgba(255,255,255,.13)" : "rgba(255,255,255,.04)", ["--r" as string]: "16px" }}>
@@ -540,7 +669,7 @@ export function Cabinet({ nav }: { nav: Nav }) {
                   const t = entry.trophy;
                   const pf = resolvePlatform(entry.platform, entry.gameId);
                   return (
-                    <div key={`${entry.gameId}:${t.apiName}`} onClick={() => (setI(n), setZone("content"), sfx.open(), nav.go("trophies", { gameId: entry.gameId }))} className={`relative flex h-[290px] cursor-pointer flex-col items-center rounded-[20px] p-5 text-center ${f(n) ? "pop" : ""}`} style={{ background: f(n) ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.05)", ["--r" as string]: "20px" }}>
+                    <div key={`${entry.gameId}:${t.apiName}`} onClick={() => (setI(n), setZone("content"), sfx.trophy(t.tier), nav.go("trophies", { gameId: entry.gameId }))} className={`relative flex h-[290px] cursor-pointer flex-col items-center rounded-[20px] p-5 text-center ${f(n) ? "pop" : ""}`} style={{ background: f(n) ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.05)", ["--r" as string]: "20px" }}>
                       <SmartImg srcs={[t.icon]} className="h-[110px] w-[110px] rounded-[16px] object-cover" fallback={<TrophyIcon tier={t.tier} size={110} />} />
                       <div className="mt-4 line-clamp-2 text-[18px] font-medium leading-snug">{t.name}</div>
                       <div className="mt-1 flex max-w-full items-center justify-center gap-1.5 text-[14px] text-white/50">
@@ -549,7 +678,8 @@ export function Cabinet({ nav }: { nav: Nav }) {
                       </div>
                       <div className="mt-auto flex items-center gap-2 text-[15px]">
                         <TrophyIcon tier={t.tier} size={22} />
-                        <span className="font-semibold">{fmtPct(t.globalPercent)}</span>
+                        <RarityIcon percent={t.globalPercent} size={15} />
+                        <span className="tabular font-semibold">{fmtPct(t.globalPercent)}</span>
                         <span className="text-white/55">{rarityLabel(t.globalPercent ?? 100)}</span>
                       </div>
                       {f(n) && <span className="focus-ring" style={{ inset: -6 }} />}
@@ -612,47 +742,206 @@ function ScrollList({ index, rowH, children }: { index: number; rowH: number; ch
   );
 }
 
-function Pedestal({ cg, game, focused, onClick }: { cg: CabinetGame; game?: GameView; focused: boolean; onClick: () => void }) {
+function SculptedPedestalDisc({ active = false, width = 210 }: { active?: boolean; width?: number }) {
+  const uid = useId().replace(/:/g, "");
+  const h = Math.round(width * 0.35);
+  return (
+    <svg width={width} height={h} viewBox="0 0 130 46" className="pointer-events-none block overflow-visible">
+      <defs>
+        <radialGradient id={`pd-${uid}`} cx="50%" cy="38%" r="56%">
+          <stop offset="0%" stopColor={active ? "#eaf6ff" : "#bad6fa"} stopOpacity={active ? 0.88 : 0.48} />
+          <stop offset="56%" stopColor={active ? "#4e8de8" : "#35568d"} stopOpacity={active ? 0.42 : 0.24} />
+          <stop offset="100%" stopColor="#0b1324" stopOpacity="0.1" />
+        </radialGradient>
+        <linearGradient id={`pm-${uid}`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#1c2c4c" stopOpacity="0.35" />
+          <stop offset="50%" stopColor={active ? "#cfe8ff" : "#89aadb"} stopOpacity={active ? 0.85 : 0.5} />
+          <stop offset="100%" stopColor="#1c2c4c" stopOpacity="0.35" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M18 22 C18 35 40 43 65 43 C90 43 112 35 112 22 L106 18 C106 28 88 35 65 35 C42 35 24 28 24 18 Z"
+        fill={`url(#pm-${uid})`}
+      />
+      <ellipse
+        cx="65"
+        cy="18"
+        rx="50"
+        ry="12"
+        fill={`url(#pd-${uid})`}
+        stroke={active ? "rgba(222,240,255,0.85)" : "rgba(175,208,255,0.34)"}
+        strokeWidth={active ? 1.35 : 0.9}
+      />
+      <ellipse
+        cx="65"
+        cy="17.5"
+        rx="37"
+        ry="8"
+        fill="none"
+        stroke={active ? "rgba(255,255,255,0.62)" : "rgba(200,225,255,0.24)"}
+        strokeWidth="0.85"
+        strokeDasharray="3 3"
+      />
+    </svg>
+  );
+}
+
+function Pedestal({
+  cg,
+  game,
+  title,
+  focused,
+  particles,
+  reduced,
+  onClick,
+}: {
+  cg: CabinetGame;
+  game?: GameView;
+  title: string;
+  focused: boolean;
+  particles: boolean;
+  reduced: boolean;
+  onClick: () => void;
+}) {
   const pf = resolvePlatform(cg.platform, cg.gameId);
   return (
-    <div onClick={onClick} className="relative flex w-[290px] cursor-pointer flex-col items-center" style={{ ["--r" as string]: "24px" }}>
-      <motion.div animate={{ y: focused ? -14 : 0, scale: focused ? 1.08 : 1 }} transition={{ type: "spring", stiffness: 260, damping: 18 }} className="relative z-10">
-        <div className="absolute -inset-10 rounded-full" style={{ background: "radial-gradient(circle, rgba(170,205,255,.45), transparent 65%)", opacity: focused ? 1 : 0.5, transition: "opacity 300ms" }} />
-        <TrophyIcon tier="platinum" size={150} glow />
-        {focused && <><span className="twinkle" style={{ left: -6, top: 20 }} /><span className="twinkle" style={{ right: -4, top: -6, animationDelay: ".7s" }} /></>}
-      </motion.div>
-      <div className="relative -mt-3 h-[34px] w-[220px] rounded-[50%]" style={{ background: "radial-gradient(ellipse at 50% 30%, rgba(220,235,255,.9), rgba(120,150,210,.35) 55%, transparent 72%)" }} />
-      <div className="relative -mt-4 h-[70px] w-[200px] overflow-hidden rounded-b-[14px]" style={{ background: "linear-gradient(180deg, #2a3a5e, #111a2e)" }}>
-        <SmartImg srcs={[game?.media.cover, game?.media.hero, cg.cover]} className="absolute inset-0 h-full w-full object-cover opacity-50 mix-blend-luminosity" style={{ objectPosition: "50% 22%" }} />
-        <div className="absolute inset-0 bg-gradient-to-b from-white/10 to-transparent" />
+    <motion.div
+      onClick={onClick}
+      animate={{ y: focused ? -6 : 0 }}
+      transition={{ type: "spring", stiffness: 320, damping: 24 }}
+      className="relative flex h-[358px] cursor-pointer flex-col"
+      style={{ ["--r" as string]: "24px" }}
+    >
+      {/* Plan 4B: PS5 Museum Glass Vitrine Display Case */}
+      <div
+        className={`blur-surface relative flex flex-1 flex-col overflow-hidden rounded-[24px] border transition-[border-color,box-shadow] duration-300 ${
+          focused ? "sweep sweep-plat border-transparent" : "border-white/12"
+        }`}
+        style={{
+          background: focused
+            ? "linear-gradient(180deg, rgba(44,68,118,.54) 0%, rgba(16,24,44,.8) 56%, rgba(8,12,22,.94) 100%)"
+            : "linear-gradient(180deg, rgba(24,36,64,.44) 0%, rgba(12,17,30,.76) 56%, rgba(7,10,18,.9) 100%)",
+          boxShadow: focused
+            ? "0 24px 54px rgba(0,0,0,.64), 0 0 38px rgba(135,196,255,.32)"
+            : "0 14px 36px rgba(0,0,0,.44), inset 0 1px 0 rgba(255,255,255,.08)",
+        }}
+      >
+        {/* Atmospheric softly-blurred game artwork aura */}
+        <SmartImg
+          srcs={[game?.media.hero, game?.media.cover, cg.cover]}
+          className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover blur-[18px] transition-opacity duration-300"
+          style={{ opacity: focused ? 0.34 : 0.18 }}
+          fallback={null}
+        />
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(9,14,26,.22) 0%, rgba(7,11,22,.56) 54%, rgba(6,9,16,.95) 100%)",
+          }}
+        />
+
+        {/* Overhead volumetric museum spotlight beam */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-[236px] transition-opacity duration-300"
+          style={{
+            opacity: focused ? 1 : 0.52,
+            background:
+              "radial-gradient(66% 88% at 50% 0%, rgba(165,218,255,.36) 0%, rgba(100,165,245,.12) 48%, transparent 78%)",
+          }}
+        />
+        {/* Crisp top vitrine light strip */}
+        <div
+          className="pointer-events-none absolute left-1/2 top-0 h-[2.5px] -translate-x-1/2 rounded-full transition-all duration-300"
+          style={{
+            width: focused ? "70%" : "42%",
+            background: "linear-gradient(90deg, transparent, rgba(225,242,255,.96), transparent)",
+            boxShadow: focused ? "0 0 16px rgba(175,218,255,.95)" : "none",
+          }}
+        />
+
+        {/* Trophy & Sculpted 3D Pedestal Chamber */}
+        <div className="relative z-10 flex flex-1 flex-col items-center justify-end pb-3 pt-4">
+          {focused && particles && <PlatinumVitrineParticles density="vitrine" reduced={reduced} />}
+          <motion.div
+            animate={{ y: focused ? -8 : 0, scale: focused ? 1.07 : 1 }}
+            transition={{ type: "spring", stiffness: 260, damping: 18 }}
+            className="relative z-20 -mb-5"
+          >
+            <div
+              className="pointer-events-none absolute -inset-10 rounded-full transition-opacity duration-300"
+              style={{
+                background: "radial-gradient(circle, rgba(110,196,255,.52), transparent 64%)",
+                opacity: focused ? 1 : 0.45,
+              }}
+            />
+            <TrophyIcon tier="platinum" size={142} glow />
+          </motion.div>
+
+          <SculptedPedestalDisc active={focused} width={212} />
+        </div>
+
+        {/* Engraved Collector's Nameplate with Clean Framed Cover Medallion */}
+        <div
+          className="relative z-10 flex items-center gap-3.5 border-t border-white/10 px-4 py-3.5"
+          style={{
+            background: "linear-gradient(180deg, rgba(14,20,36,.8), rgba(8,12,22,.95))",
+          }}
+        >
+          <div className="h-[46px] w-[46px] flex-none overflow-hidden rounded-[10px] border border-white/18 bg-white/8 shadow-[0_6px_16px_rgba(0,0,0,.5)]">
+            <SmartImg
+              srcs={[game?.media.cover, game?.media.hero, cg.cover]}
+              className="h-full w-full object-cover"
+              style={{ objectPosition: "50% 20%" }}
+              fallback={
+                <span className="flex h-full w-full items-center justify-center">
+                  <TrophyIcon tier="platinum" size={26} glow />
+                </span>
+              }
+            />
+          </div>
+          <div className="min-w-0 flex-1 text-left">
+            <div className={`truncate text-[16.5px] font-semibold leading-snug ${focused ? "metal-text" : "text-white"}`}>
+              {title}
+            </div>
+            <div className="mt-1 flex items-center gap-1.5 text-[12.5px] text-white/55">
+              <PlatformIcon source={pf} size={12.5} className="flex-none text-white/75" />
+              <span className="truncate">{cg.platinumAt?.slice(0, 10) || "白金达成"}</span>
+            </div>
+          </div>
+        </div>
+
+        {focused && <span className="plat-edge" style={{ borderRadius: 24 }} />}
       </div>
-      <div className="mt-3 w-full truncate text-center text-[18px] font-medium">{game?.title || cg.title || cg.gameId}</div>
-      <div className="mt-0.5 flex items-center justify-center gap-1.5 text-[13.5px] text-white/50">
-        <PlatformIcon source={pf} size={13} />
-        <span>{PLATFORM_TAG_LABEL[pf]}</span>
-        <span className="text-white/30">·</span>
-        <span>{cg.platinumAt?.slice(0, 10) || "白金达成"}</span>
-      </div>
-      {focused && <span className="focus-ring platinum" style={{ inset: "-14px -10px -10px" }} />}
-    </div>
+
+      {focused && <span className="focus-ring platinum" style={{ inset: -6 }} />}
+    </motion.div>
   );
 }
 
 const EmptySlot = () => (
-  <div className="flex w-[290px] flex-col items-center">
-    <div className="flex h-[150px] w-[150px] items-center justify-center rounded-full border-2 border-dashed border-white/15 text-[15px] text-white/35">下一座</div>
-    <div className="mt-3 h-[34px] w-[220px] rounded-[50%]" style={{ background: "radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.12), transparent 70%)" }} />
-    <div className="-mt-4 h-[70px] w-[200px] rounded-b-[14px] bg-white/[.04]" />
+  <div className="flex h-[358px] flex-col overflow-hidden rounded-[24px] border border-dashed border-white/12 bg-white/[.025]">
+    <div className="flex flex-1 flex-col items-center justify-end pb-4">
+      <div className="-mb-4 opacity-40">
+        <TrophyIcon tier="platinum" size={116} dim />
+      </div>
+      <div className="opacity-45">
+        <SculptedPedestalDisc active={false} width={186} />
+      </div>
+    </div>
+    <div className="flex h-[74px] items-center justify-center border-t border-white/8 bg-white/[.015] text-[14px] tracking-wide text-white/35">
+      下一座白金
+    </div>
   </div>
 );
 
 function ProgressRing({ value, children }: { value: number; children: ReactNode }) {
-  const r = 34, c = 2 * Math.PI * r;
+  const r = 31, c = 2 * Math.PI * r;
   return (
-    <div className="relative flex h-[76px] w-[76px] flex-none items-center justify-center">
-      <svg width={76} height={76} className="absolute inset-0 -rotate-90">
-        <circle cx={38} cy={38} r={r} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth={4} />
-        <circle cx={38} cy={38} r={r} fill="none" stroke="#cfe0ff" strokeWidth={4} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - value)} />
+    <div className="relative flex h-[70px] w-[70px] flex-none items-center justify-center">
+      <svg width={70} height={70} className="absolute inset-0 -rotate-90">
+        <circle cx={35} cy={35} r={r} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth={3.8} />
+        <circle cx={35} cy={35} r={r} fill="none" stroke="#cfe0ff" strokeWidth={3.8} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - value)} />
       </svg>
       {children}
     </div>
@@ -661,17 +950,40 @@ function ProgressRing({ value, children }: { value: number; children: ReactNode 
 
 function LevelRing({ level, progress }: { level: number; progress: number }) {
   const r = 62, c = 2 * Math.PI * r;
+  const tier = trophyLevelTier(level);
+  const strokeColors =
+    tier === "platinum"
+      ? ["#ffffff", "#74c2ff"]
+      : tier === "gold"
+        ? ["#fff4c4", "#e5a92f"]
+        : tier === "silver"
+          ? ["#ffffff", "#8fb3e8"]
+          : ["#ffd8b8", "#c97a4b"];
   return (
     <div className="relative flex h-[140px] w-[140px] items-center justify-center">
       <svg width={140} height={140} className="absolute inset-0 -rotate-90">
-        <defs><linearGradient id="lvl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#7f9fd6" /></linearGradient></defs>
-        <circle cx={70} cy={70} r={r} fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.12)" strokeWidth={6} />
-        <motion.circle cx={70} cy={70} r={r} fill="none" stroke="url(#lvl)" strokeWidth={6} strokeLinecap="round" strokeDasharray={c} initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - Math.max(0, Math.min(1, progress))) }} transition={{ duration: 1.2, ease: [0.2, 0.7, 0.2, 1] }} />
+        <defs>
+          <linearGradient id="lvl" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={strokeColors[0]} />
+            <stop offset="100%" stopColor={strokeColors[1]} />
+          </linearGradient>
+        </defs>
+        <circle cx={70} cy={70} r={r} fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.12)" strokeWidth={5.5} />
+        <motion.circle
+          cx={70}
+          cy={70}
+          r={r}
+          fill="none"
+          stroke="url(#lvl)"
+          strokeWidth={5.5}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          initial={{ strokeDashoffset: c }}
+          animate={{ strokeDashoffset: c * (1 - Math.max(0, Math.min(1, progress))) }}
+          transition={{ duration: 1.2, ease: [0.2, 0.7, 0.2, 1] }}
+        />
       </svg>
-      <div className="text-center">
-        <TrophyIcon tier="platinum" size={34} glow />
-        <div className="metal-text tabular text-[34px] font-semibold leading-none">{level}</div>
-      </div>
+      <TrophyLevelBadge level={level} size={82} glow />
     </div>
   );
 }
