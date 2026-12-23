@@ -15,14 +15,14 @@
 </p>
 
 <p align="center">
-  <b>即将发布（开发预览）</b> ·
+  <b><a href="https://github.com/ump45nose/ps5ish-modular-shell/releases">下载 v0.1.0 发行版</a></b> ·
   <a href="docs/promo/sofalud-promo.mp4">观看 61 秒宣传片</a> ·
   Windows 10/11 x64 · WebView2 Runtime
 </p>
 
 [![SOFALUD 61 秒宣传片](docs/promo/sofalud-demo.gif)](docs/promo/sofalud-promo.mp4)
 
-> **状态说明**：SOFALUD 是基于 Rust + Tauri v2 构建的 Windows 独立客厅大屏前端，目前处于**开发预览**阶段，尚未发布公开安装包。
+> **版本说明**：SOFALUD 是基于 Rust + Tauri v2 构建的 Windows 独立客厅大屏主机外壳，现已发布 **v0.1.0** 安装包与便携版（见 [GitHub Releases](https://github.com/ump45nose/ps5ish-modular-shell/releases)）。
 
 ---
 
@@ -54,11 +54,9 @@
 
 <sub>截图中的奖杯与游戏数据为演示示例。</sub>
 
-### 打完一局，接着看片（开发中）
+### 打完一局，接着看片
 
 顶栏按 `L1 / R1` 即可从「游戏」切到「媒体」页，内置 **EmbyView**（客厅全屏客户端）与 **Emby 网页** 两个媒体服务插件。按下 `×` 全屏拉起 EmbyView 逛片库、看 4K 影视，看完按返回退出即自动回到 SOFALUD 媒体页，焦点落回原卡片并恢复背景音乐。
-
-> **状态说明**：独立版媒体页与外部应用拉起/返回交接当前处于**开发中**，位于 `feat/embyview-sofalud` 分支（尚未合入 `main`）。
 
 ![SOFALUD 媒体页（EmbyView 与 Emby 网页插件）](docs/promo/feature-media.jpg)
 
@@ -83,7 +81,7 @@
 
 ## 安装与从源码构建
 
-SOFALUD（Rust + Tauri v2 独立版）目前为开发预览，尚未提供公开发行安装包，可从源码在 Windows 10/11 x64 本机构建。
+前往 [GitHub Releases](https://github.com/ump45nose/ps5ish-modular-shell/releases) 下载 `SOFALUD_0.1.0_x64-setup.exe` 安装包（或解压便携版 ZIP 后直接运行 `ModularShell.Console.exe`，需 Windows 10/11 x64 与 Microsoft Edge WebView2 Runtime）。也可从源码在本机构建：
 
 <details>
 <summary>从源码构建 SOFALUD（Windows 10/11 x64）</summary>

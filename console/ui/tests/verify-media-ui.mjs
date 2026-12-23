@@ -5,11 +5,11 @@ import { spawn } from "node:child_process";
 
 const WORKTREE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const DIST_DIR = path.join(WORKTREE, "console/ui/dist");
-const DEFAULT_OUT_DIR =
-  "P:/WorkSpace/AgentWorkSpace/2026-12-04-embyview-windows-sofalud-01/runs/stage-1/screens";
+const OUT_ROOT = path.join(WORKTREE, "artifacts/media-ui-verify");
+const DEFAULT_OUT_DIR = path.join(OUT_ROOT, "shots");
 const SHOTS_DIR = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(DEFAULT_OUT_DIR);
 
-const TMP_ROOT = path.join("G:/", `sofalud-media-verify-${Date.now()}`);
+const TMP_ROOT = path.join(OUT_ROOT, `run-${Date.now()}`);
 const PREVIEW_HTML = path.join(TMP_ROOT, "media-preview.html");
 const USER_DATA_DIR = path.join(TMP_ROOT, "edge-profile");
 
@@ -28,8 +28,11 @@ function buildOfflineHtml() {
   if (!cssFile || !jsFile) {
     throw new Error(`Missing built assets in ${assetsDir}`);
   }
-  const css = fs.readFileSync(path.join(assetsDir, cssFile), "utf8");
-  const js = fs.readFileSync(path.join(assetsDir, jsFile), "utf8");
+  const assetsUrl = pathToFileURL(assetsDir).href + "/";
+  const css = fs.readFileSync(path.join(assetsDir, cssFile), "utf8").replaceAll("/assets/", assetsUrl);
+  const js = fs
+    .readFileSync(path.join(assetsDir, jsFile), "utf8")
+    .replace(/([`"'])\/assets\//g, `$1${assetsUrl}`);
 
   fs.mkdirSync(TMP_ROOT, { recursive: true });
   const html = `<!doctype html>

@@ -15,14 +15,14 @@
 </p>
 
 <p align="center">
-  <b>Coming Soon (Dev Preview)</b> ·
+  <b><a href="https://github.com/ump45nose/ps5ish-modular-shell/releases">Download v0.1.0 Release</a></b> ·
   <a href="docs/promo/sofalud-promo.mp4">Watch 61s Promo Video</a> ·
   Windows 10/11 x64 · WebView2 Runtime
 </p>
 
 [![SOFALUD 61s Promo Video](docs/promo/sofalud-demo.gif)](docs/promo/sofalud-promo.mp4)
 
-> **Status**: SOFALUD is a standalone Windows living-room console shell built with Rust + Tauri v2. It is currently in **developer preview** with no public installer release yet.
+> **Release**: SOFALUD is a standalone Windows living-room console shell built with Rust + Tauri v2. **v0.1.0** is now available on [GitHub Releases](https://github.com/ump45nose/ps5ish-modular-shell/releases) (NSIS installer & portable ZIP).
 
 ---
 
@@ -54,11 +54,9 @@ The dedicated cross-platform **Trophy Cabinet** brings together your trophy leve
 
 <sub>Trophy and library data in the screenshots are sample data.</sub>
 
-### Then settle in for a movie (In Development)
+### Then settle in for a movie
 
 Press `L1 / R1` on the top bar to switch from **Games** to **Media**, featuring built-in **EmbyView** (living-room fullscreen client) and **Emby Web** media plugins. Press `×` to launch EmbyView with a controller; when you finish watching and exit, SOFALUD automatically returns to the Media screen with focus back on the same card and background music resumed.
-
-> **Status**: The standalone Media screen and external launch/return handoff are currently **in development** on branch `feat/embyview-sofalud` (not yet merged to `main`).
 
 ![SOFALUD Media screen with EmbyView and Emby Web plugins](docs/promo/feature-media.jpg)
 
@@ -83,7 +81,7 @@ Press `L1 / R1` on the top bar to switch from **Games** to **Media**, featuring 
 
 ## Installation & Building from Source
 
-SOFALUD (Rust + Tauri v2) is currently a developer preview with no public binary release. You can build it locally on Windows 10/11 x64.
+Download `SOFALUD_0.1.0_x64-setup.exe` (or the portable ZIP containing `ModularShell.Console.exe`) from [GitHub Releases](https://github.com/ump45nose/ps5ish-modular-shell/releases) — requires Windows 10/11 x64 and Microsoft Edge WebView2 Runtime. You can also build locally from source:
 
 <details>
 <summary>Build SOFALUD from source (Windows 10/11 x64)</summary>

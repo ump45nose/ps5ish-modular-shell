@@ -1247,7 +1247,7 @@ mod html_games_tests {
                     }
                 },
                 {
-                    "queryKey": ["achievements", 2358720, "user_achievements", "76561198855133688"],
+                    "queryKey": ["achievements", 2358720, "user_achievements", "76561198000000001"],
                     "state": {
                         "data": {
                             "achievements": {

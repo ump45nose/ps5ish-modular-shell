@@ -1,4 +1,5 @@
 artifacts/
+.worktree/
 *.user
 references/
 __pycache__/
