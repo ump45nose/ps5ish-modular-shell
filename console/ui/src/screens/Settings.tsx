@@ -10,7 +10,9 @@ import {
   Play,
   RefreshCw,
 } from "lucide-react";
+import sofaludEmblemUrl from "../assets/boot/sofalud-emblem.webp";
 import { Backdrop } from "../components/Backdrop";
+import { Ps5BootTransition } from "../components/BootParticles";
 import { HintBar } from "../components/Glyph";
 import { Keyboard } from "../components/Keyboard";
 import {
@@ -219,6 +221,7 @@ export function Settings({ nav, initialCat }: { nav: Nav; initialCat?: string })
   const [bootResetState, setBootResetState] = useState<RowRuntimeState>("idle");
   const [bootResetErr, setBootResetErr] = useState<string | null>(null);
   const [bootPreviewOpen, setBootPreviewOpen] = useState(false);
+  const [bootPreviewTransition, setBootPreviewTransition] = useState(false);
   const rowsRef = useRef<HTMLDivElement>(null);
   const appliedInitialCatRef = useRef<string | undefined>(undefined);
 
@@ -1408,7 +1411,7 @@ export function Settings({ nav, initialCat }: { nav: Nav; initialCat?: string })
         valueText: "立即预览",
         onActivate: () => setBootPreviewOpen(true),
       },
-      pToggle("particles", "启屏光尘粒子", "仅在内置启动画面生效；减少动效时自动关闭"),
+      pToggle("particles", "启屏光尘粒子", "应用于内置启动画面及进入主界面的粒子转场；减少动效时自动关闭"),
       {
         k: "bootReset",
         label: "恢复默认启动画面",
@@ -1960,10 +1963,22 @@ export function Settings({ nav, initialCat }: { nav: Nav; initialCat?: string })
         }
       />
 
+      {bootPreviewTransition && (
+        <Ps5BootTransition
+          reduced={s.motion === "reduced"}
+          onDone={() => setBootPreviewTransition(false)}
+        />
+      )}
+
       {bootPreviewOpen && (
         <Boot
           initState={{ status: "ready", error: null }}
           previewMode
+          onRevealStart={() => {
+            if (s.particles && s.motion !== "reduced") {
+              setBootPreviewTransition(true);
+            }
+          }}
           onDone={() => setBootPreviewOpen(false)}
         />
       )}
@@ -2086,14 +2101,22 @@ function BootSettingsPreview({ s, onPreview }: { s: SettingsView; onPreview: () 
         ) : s.bootMode === "video" && url && !s.bootMediaMissing ? (
           <video src={url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-3">
-            <div className="grid grid-cols-2 gap-2">
-              <span className="h-5 w-5 rounded-[5px] bg-white/90" />
-              <span className="h-5 w-5 rounded-full bg-sky-300 shadow-[0_0_14px_rgba(120,210,255,.8)]" />
-              <span className="h-5 w-5 rounded-full bg-white/85" />
-              <span className="h-5 w-5 rounded-[5px] border border-sky-300/60 bg-[#1b2333]" />
+          <div className="relative flex h-full w-full flex-col items-center justify-center gap-3">
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(62% 85% at 18% 0%, rgba(238,202,176,.22) 0%, transparent 66%), radial-gradient(48% 36% at 22% 96%, rgba(138,192,210,.18) 0%, transparent 72%)",
+              }}
+            />
+            <img
+              src={sofaludEmblemUrl}
+              alt="SOFALUD"
+              className="relative h-14 w-14 object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,.65)]"
+            />
+            <div className="relative pl-[0.35em] text-[20px] font-light tracking-[0.35em] text-white">
+              SOFALUD
             </div>
-            <div className="pl-[0.35em] text-[20px] font-light tracking-[0.35em] text-white">SOFALUD</div>
           </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { AlertTriangle, RefreshCw, Volume2 } from "lucide-react";
+import builtinBootVideoUrl from "../assets/boot/sofalud-boot.webm";
+import sofaludEmblemUrl from "../assets/boot/sofalud-emblem.webp";
+import { BootParticles } from "../components/BootParticles";
 import { Glyph } from "../components/Glyph";
 import { resolveMediaUrl, type BridgeInitState } from "../lib/bridge";
 import { useActions, type Action } from "../lib/input";
@@ -10,25 +13,36 @@ import { useNightActive, useSettings } from "../lib/settings";
 export interface BootProps {
   initState: BridgeInitState;
   onRetryInit?: () => void;
+  /** Fired right as Boot begins its reveal dissolve so the PS5 particle & tile choreography bridges seamlessly. */
+  onRevealStart?: () => void;
   onDone: () => void;
   previewMode?: boolean;
 }
 
-const BUILTIN_DURATION_MS = 1650;
+const BUILTIN_DURATION_MS = 2850;
 const BUILTIN_REDUCED_MS = 420;
-const IMAGE_DURATION_MS = 1850;
+const IMAGE_DURATION_MS = 1950;
 const IMAGE_REDUCED_MS = 450;
 const VIDEO_STALL_TIMEOUT_MS = 3500;
+const LEAVE_WIPE_MS = 740;
+const LEAVE_FADE_NO_PARTICLES_MS = 380;
 
 /**
- * SOFALUD startup & reveal screen:
- * - Built-in Modular Matrix emblem with restrained cool halo, optional particles, and synthesized boot chime.
+ * SOFALUD startup & PS5-choreographed reveal screen:
+ * - Built-in 1080p60 edited PS5-style plasma-to-golden-bokeh cinema sequence paired with the tactile
+ *   3D SOFALUD Modular Matrix emblem, anamorphic supernova flare, and real-time PS5 optical bokeh handoff.
  * - Custom local video (MP4/WebM) or image (PNG/JPG/WebP) served from managed `ms-media` handles.
  * - Tied directly to real bridge initialization; surfaces init errors with retry instead of faking progress.
  * - Respects mute/volume/night/reduced-motion, handles autoplay restrictions, prevents skip bleed-through,
- *   fires `onDone` strictly once, and cleans up every timer/media element on unmount.
+ *   fires `onRevealStart` / `onDone` strictly once, and cleans up every timer/media element on unmount.
  */
-export function Boot({ initState, onRetryInit, onDone, previewMode = false }: BootProps) {
+export function Boot({
+  initState,
+  onRetryInit,
+  onRevealStart,
+  onDone,
+  previewMode = false,
+}: BootProps) {
   const { s } = useSettings();
   const night = useNightActive();
   const reduced = s.motion === "reduced";
@@ -40,16 +54,23 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
   const [autoplayMuted, setAutoplayMuted] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [imageReady, setImageReady] = useState(false);
+  const [builtinVideoReady, setBuiltinVideoReady] = useState(false);
+  const [builtinVideoFailed, setBuiltinVideoFailed] = useState(false);
 
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const builtinVideoRef = useRef<HTMLVideoElement | null>(null);
   const doneRef = useRef(false);
   const leavingRef = useRef(false);
+  const revealStartedRef = useRef(false);
   const bootChimePlayedRef = useRef(false);
   const autoTimerRef = useRef<number | null>(null);
   const stallTimerRef = useRef<number | null>(null);
   const leaveTimerRef = useRef<number | null>(null);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
+  const onRevealStartRef = useRef(onRevealStart);
+  onRevealStartRef.current = onRevealStart;
 
   const ready = previewMode || initState.status === "ready";
   const isError = !previewMode && initState.status === "error";
@@ -61,7 +82,6 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
   const activeMode: "builtin" | "video" | "image" =
     !ready || fallbackToBuiltin || missingCustom ? "builtin" : requestedMode;
 
-  // Report missing managed media immediately and fall back to built-in startup.
   useEffect(() => {
     if (!missingCustom) return;
     setFallbackNotice(
@@ -76,17 +96,6 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
     const capped = night ? Math.min(s.volume, 30) : s.volume;
     return Math.max(0, Math.min(1, capped / 100));
   }, [s.sound, s.volume, night]);
-
-  const dust = useMemo(
-    () =>
-      Array.from({ length: 48 }, (_, i) => ({
-        x: (i * 137.5) % 100,
-        d: 7 + ((i * 7) % 8),
-        delay: -((i * 1.3) % 12),
-        s: 1.5 + ((i * 3) % 3.5),
-      })),
-    [],
-  );
 
   const clearTimers = useCallback(() => {
     if (autoTimerRef.current !== null) {
@@ -103,8 +112,7 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
     }
   }, []);
 
-  const stopVideoElement = useCallback(() => {
-    const el = videoRef.current;
+  const stopMediaElement = useCallback((el: HTMLVideoElement | null) => {
     if (!el) return;
     try {
       el.pause();
@@ -115,6 +123,13 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
     }
   }, []);
 
+  const stopAllVideos = useCallback(() => {
+    stopMediaElement(videoRef.current);
+    stopMediaElement(builtinVideoRef.current);
+  }, [stopMediaElement]);
+
+  const useParticleWaveWipe = !reduced && s.particles;
+
   const finish = useCallback(() => {
     if (doneRef.current || leavingRef.current) return;
     if (!ready) {
@@ -123,23 +138,61 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
     }
     leavingRef.current = true;
     clearTimers();
-    const el = videoRef.current;
-    if (el) {
+    // Pause custom video on leave, but keep built-in 60fps golden-bokeh video playing smoothly
+    // through the spatial wave wipe so there is zero frozen frame before Home emerges!
+    if (videoRef.current) {
       try {
-        el.pause();
+        videoRef.current.pause();
       } catch {
         // ignore
       }
     }
+    if (s.sound && effectiveVolume > 0) {
+      try {
+        if (sound.ready) sfx.bootReveal();
+      } catch {
+        // ignore
+      }
+    }
+    if (!revealStartedRef.current) {
+      revealStartedRef.current = true;
+      onRevealStartRef.current?.();
+    }
     setLeaving(true);
-    const fadeMs = reduced ? 70 : 420;
+    const fadeMs = reduced
+      ? 70
+      : useParticleWaveWipe
+        ? LEAVE_WIPE_MS
+        : LEAVE_FADE_NO_PARTICLES_MS;
     leaveTimerRef.current = window.setTimeout(() => {
       if (doneRef.current) return;
       doneRef.current = true;
-      stopVideoElement();
+      stopAllVideos();
       onDoneRef.current();
     }, fadeMs);
-  }, [clearTimers, ready, reduced, stopVideoElement]);
+  }, [clearTimers, effectiveVolume, ready, reduced, s.sound, stopAllVideos, useParticleWaveWipe]);
+
+  // Drive 60/120fps lower-left -> upper-right spatial wave wipe mask synced with Ps5BootTransition wave crest.
+  useEffect(() => {
+    if (!leaving || !useParticleWaveWipe) return;
+    const el = rootRef.current;
+    if (!el) return;
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const p = Math.min(1, Math.max(0, (now - t0) / LEAVE_WIPE_MS));
+      const ease = 1 - Math.pow(1 - p, 2.2);
+      const stop0 = -30 + ease * 136;
+      const stop1 = stop0 + 28;
+      const mask = `linear-gradient(62deg, transparent 0%, transparent ${stop0.toFixed(1)}%, #000 ${stop1.toFixed(1)}%, #000 100%)`;
+      el.style.webkitMaskImage = mask;
+      el.style.maskImage = mask;
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    step(t0);
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [leaving, useParticleWaveWipe]);
 
   // Complete immediately once ready if the user already pressed skip during init.
   useEffect(() => {
@@ -148,16 +201,57 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
     }
   }, [ready, skipQueued, finish]);
 
-  // Halt timers/video if initialization enters error state.
+  // Halt timers/videos if initialization enters error state.
   useEffect(() => {
     if (!isError) return;
     clearTimers();
-    stopVideoElement();
-  }, [isError, clearTimers, stopVideoElement]);
+    stopAllVideos();
+  }, [isError, clearTimers, stopAllVideos]);
 
-  // Built-in boot chime (never played during custom video to prevent audio overlap).
+  // Built-in 1080p60 edited cinema video playback + audio policy handling.
+  useEffect(() => {
+    if (isError || reduced || activeMode !== "builtin" || builtinVideoFailed) return;
+    const el = builtinVideoRef.current;
+    if (!el) return;
+
+    let cancelled = false;
+    const wantAudible = ready && s.sound && effectiveVolume > 0;
+    el.muted = !wantAudible;
+    el.volume = effectiveVolume;
+
+    const startBuiltin = async () => {
+      try {
+        await el.play();
+        if (!cancelled && wantAudible) {
+          bootChimePlayedRef.current = true;
+        }
+      } catch (err) {
+        if (cancelled || leavingRef.current) return;
+        const name = err instanceof Error ? err.name : "";
+        if (wantAudible && (name === "NotAllowedError" || name === "AbortError")) {
+          // Browser blocked audible autoplay prior to user gesture: play visuals muted seamlessly.
+          el.muted = true;
+          try {
+            await el.play();
+          } catch {
+            if (!cancelled) setBuiltinVideoFailed(true);
+          }
+        } else {
+          setBuiltinVideoFailed(true);
+        }
+      }
+    };
+
+    void startBuiltin();
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, isError, reduced, activeMode, builtinVideoFailed, s.sound, effectiveVolume]);
+
+  // Synthesized PS5-style boot chime for custom image mode or fallback when video audio isn't active.
   useEffect(() => {
     if (!ready || isError || activeMode === "video" || bootChimePlayedRef.current) return;
+    if (activeMode === "builtin" && !reduced && !builtinVideoFailed) return;
     if (!s.sound || effectiveVolume <= 0) return;
     bootChimePlayedRef.current = true;
     try {
@@ -168,14 +262,13 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
     } catch {
       // Autoplay audio context restriction is non-fatal.
     }
-  }, [ready, isError, activeMode, s.sound, effectiveVolume]);
+  }, [ready, isError, activeMode, reduced, builtinVideoFailed, s.sound, effectiveVolume]);
 
-  // Built-in & image auto-completion timer (crisp, never forces long waits).
+  // Built-in & custom image auto-completion timer (also acts as deterministic upper-bound safety timer).
   useEffect(() => {
     if (!ready || isError || leavingRef.current || doneRef.current) return;
     if (activeMode === "video") return;
     if (activeMode === "image" && !imageReady) {
-      // Guard against an image that hangs without firing load/error.
       stallTimerRef.current = window.setTimeout(() => {
         setFallbackNotice("自定义启动图片加载超时，已切换为内置启动画面");
         setFallbackToBuiltin(true);
@@ -204,7 +297,7 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
     };
   }, [ready, isError, activeMode, imageReady, reduced, finish]);
 
-  // Video playback setup, autoplay fallback, and decode-stall timeout.
+  // Custom video playback setup, autoplay fallback, and decode-stall timeout.
   useEffect(() => {
     if (!ready || isError || activeMode !== "video" || !resolvedMediaUrl) return;
     const el = videoRef.current;
@@ -216,7 +309,7 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
 
     stallTimerRef.current = window.setTimeout(() => {
       if (cancelled || leavingRef.current) return;
-      stopVideoElement();
+      stopMediaElement(videoRef.current);
       setFallbackNotice("启动视频无法解码或加载超时，已切换为内置启动画面");
       setFallbackToBuiltin(true);
     }, VIDEO_STALL_TIMEOUT_MS);
@@ -232,19 +325,18 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
         if (cancelled || leavingRef.current) return;
         const name = err instanceof Error ? err.name : "";
         if (wantAudible && (name === "NotAllowedError" || name === "AbortError")) {
-          // Autoplay with sound was blocked by browser policy: retry muted and offer unmute.
           el.muted = true;
           setAutoplayMuted(true);
           try {
             await el.play();
           } catch {
             if (cancelled || leavingRef.current) return;
-            stopVideoElement();
+            stopMediaElement(videoRef.current);
             setFallbackNotice("启动视频无法自动播放，已切换为内置启动画面");
             setFallbackToBuiltin(true);
           }
         } else {
-          stopVideoElement();
+          stopMediaElement(videoRef.current);
           setFallbackNotice("启动视频无法解码，已切换为内置启动画面");
           setFallbackToBuiltin(true);
         }
@@ -260,25 +352,26 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
         stallTimerRef.current = null;
       }
     };
-  }, [ready, isError, activeMode, resolvedMediaUrl, s.sound, effectiveVolume, stopVideoElement]);
+  }, [ready, isError, activeMode, resolvedMediaUrl, s.sound, effectiveVolume, stopMediaElement]);
 
   // Keep live volume synced if user adjusts settings during preview.
   useEffect(() => {
-    const el = videoRef.current;
-    if (!el || activeMode !== "video") return;
-    el.volume = effectiveVolume;
-    if (!s.sound || effectiveVolume === 0) {
-      el.muted = true;
+    for (const el of [videoRef.current, builtinVideoRef.current]) {
+      if (!el) continue;
+      el.volume = effectiveVolume;
+      if (!s.sound || effectiveVolume === 0) {
+        el.muted = true;
+      }
     }
-  }, [activeMode, s.sound, effectiveVolume]);
+  }, [s.sound, effectiveVolume]);
 
   // Cleanup everything on unmount.
   useEffect(() => {
     return () => {
       clearTimers();
-      stopVideoElement();
+      stopAllVideos();
     };
-  }, [clearTimers, stopVideoElement]);
+  }, [clearTimers, stopAllVideos]);
 
   const unmuteAutoplay = useCallback(() => {
     const el = videoRef.current;
@@ -308,7 +401,7 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
     finish();
   }, [activeMode, effectiveVolume, finish, isError, onRetryInit, s.sound]);
 
-  // Consume all gamepad/keyboard actions while Boot is active so skip NEVER bleeds into Home.
+  // Consume all gamepad/keyboard actions while Boot is active AND leaving so skip NEVER bleeds into Home.
   useActions((a: Action) => {
     if (leavingRef.current || doneRef.current) return true;
     if (isError) {
@@ -325,8 +418,17 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
     return true;
   });
 
+  const showBuiltinStage =
+    activeMode === "builtin" ||
+    (activeMode === "video" && !videoReady) ||
+    (activeMode === "image" && !imageReady);
+
+  const useBuiltinCinemaVideo =
+    activeMode === "builtin" && !reduced && !builtinVideoFailed;
+
   return (
     <motion.div
+      ref={rootRef}
       data-boot-screen
       data-boot-mode={activeMode}
       data-boot-state={isError ? "error" : ready ? (leaving ? "leaving" : "active") : "loading"}
@@ -336,12 +438,15 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
         e.preventDefault();
         if (!isError) triggerSkip();
       }}
-      initial={{ opacity: 1, scale: 1 }}
-      animate={{ opacity: leaving ? 0 : 1, scale: leaving && !reduced ? 1.03 : 1 }}
-      transition={{ duration: reduced ? 0.07 : 0.42, ease: [0.22, 0.8, 0.25, 1] }}
+      initial={{ opacity: 1 }}
+      animate={{ opacity: leaving && !useParticleWaveWipe ? 0 : 1 }}
+      transition={{
+        duration: reduced ? 0.07 : LEAVE_FADE_NO_PARTICLES_MS / 1000,
+        ease: [0.22, 0.8, 0.25, 1],
+      }}
       style={{
         background:
-          "radial-gradient(70% 60% at 50% 55%, color-mix(in srgb, var(--glow) 22%, #0a1020), #020308 70%)",
+          "radial-gradient(78% 68% at 50% 48%, color-mix(in srgb, var(--glow) 10%, #070d1b), #02040a 60%, #000000 100%)",
       }}
     >
       {/* Custom video mode */}
@@ -373,7 +478,7 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
                 window.clearTimeout(stallTimerRef.current);
                 stallTimerRef.current = null;
               }
-              stopVideoElement();
+              stopMediaElement(videoRef.current);
               setFallbackNotice("启动视频无法解码，已切换为内置启动画面");
               setFallbackToBuiltin(true);
             }}
@@ -422,64 +527,179 @@ export function Boot({ initState, onRetryInit, onDone, previewMode = false }: Bo
         </div>
       )}
 
-      {/* Built-in SOFALUD Modular Matrix ambient screen */}
-      {(activeMode === "builtin" || (activeMode === "video" && !videoReady) || (activeMode === "image" && !imageReady)) && (
+      {/* Built-in SOFALUD Cinema Sequence: 1080p60 PS5 Plasma-to-Golden-Bokeh Video + 3D Emblem + Live Bokeh Handoff */}
+      {showBuiltinStage && (
         <>
-          {s.particles &&
-            !reduced &&
-            dust.map((p, i) => (
-              <span
-                key={i}
-                className="pointer-events-none absolute rounded-full bg-white"
-                style={{
-                  left: `${p.x}%`,
-                  bottom: -10,
-                  width: p.s,
-                  height: p.s,
-                  opacity: 0.65,
-                  boxShadow: "0 0 8px rgba(190,220,255,.85)",
-                  animation: `rise ${p.d}s linear ${p.delay}s infinite`,
-                }}
-              />
-            ))}
+          {useBuiltinCinemaVideo && (
+            <video
+              ref={builtinVideoRef}
+              data-boot-builtin-video
+              src={builtinBootVideoUrl}
+              playsInline
+              preload="auto"
+              onLoadedData={() => setBuiltinVideoReady(true)}
+              onPlaying={() => setBuiltinVideoReady(true)}
+              onEnded={() => {
+                if (ready && !isError) finish();
+              }}
+              onError={() => setBuiltinVideoFailed(true)}
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-200"
+              style={{ opacity: builtinVideoReady ? 1 : 0 }}
+            />
+          )}
+
+          {/* Subtle vignette keeping typography crisp even at the 1.65s supernova peak */}
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(62% 58% at 50% 47%, rgba(4,7,15,.16) 0%, rgba(3,5,12,.34) 64%, rgba(1,2,6,.62) 100%)",
+            }}
+          />
+
+          {s.particles && (
+            <BootParticles
+              leaving={leaving}
+              reduced={reduced}
+              videoSync={useBuiltinCinemaVideo && builtinVideoReady}
+            />
+          )}
+
           <motion.div
-            initial={{ opacity: reduced ? 1 : 0, scale: reduced ? 1 : 0.95, filter: reduced ? "none" : "blur(10px)" }}
-            animate={{ opacity: 1, scale: leaving && !reduced ? 1.06 : 1, filter: "blur(0px)" }}
-            transition={{ duration: reduced ? 0 : 0.85, ease: [0.2, 0.7, 0.2, 1] }}
+            initial={{ opacity: reduced ? 1 : 0, scale: reduced ? 1 : 0.93 }}
+            animate={{
+              opacity: leaving && !reduced ? 0 : 1,
+              scale: leaving && !reduced ? 1.16 : 1,
+              filter: leaving && !reduced ? "brightness(1.75) blur(8px)" : "brightness(1) blur(0px)",
+            }}
+            transition={{
+              duration: reduced ? 0 : leaving ? 0.28 : 0.85,
+              ease: [0.2, 0.78, 0.22, 1],
+            }}
             className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"
           >
-            <svg
-              width="128"
-              height="128"
-              viewBox="0 0 128 128"
-              className="mb-10"
-              style={{ filter: "drop-shadow(0 0 28px rgba(120,200,255,.55))" }}
+            <div className="relative mb-9 flex items-center justify-center">
+              {/* Sapphire-to-Champagne atmospheric aura synced with the 1.65s supernova ignition */}
+              <motion.div
+                className="absolute h-[300px] w-[300px] rounded-full"
+                initial={reduced ? false : { opacity: 0.35, scale: 0.88 }}
+                animate={
+                  reduced
+                    ? { opacity: 0.6, scale: 1 }
+                    : {
+                        opacity: [0.38, 0.62, 0.95, 0.58],
+                        scale: [0.88, 0.98, 1.16, 1.04],
+                      }
+                }
+                transition={{
+                  duration: 3.1,
+                  times: [0, 0.44, 0.54, 1],
+                  ease: "easeInOut",
+                }}
+                style={{
+                  background:
+                    "radial-gradient(circle, rgba(126,214,255,.32) 0%, rgba(255,212,148,.18) 38%, rgba(44,112,235,.08) 62%, transparent 76%)",
+                  filter: "blur(20px)",
+                }}
+              />
+
+              {/* Anamorphic horizontal cinema lens flare sweeping across at the 1.65s supernova flash */}
+              {!reduced && (
+                <motion.div
+                  className="pointer-events-none absolute h-[2px] w-[760px]"
+                  initial={{ opacity: 0, scaleX: 0.24 }}
+                  animate={{
+                    opacity: [0, 0, 0.92, 0.36, 0],
+                    scaleX: [0.24, 0.4, 1.12, 1.32, 1.4],
+                  }}
+                  transition={{
+                    duration: 3.15,
+                    times: [0, 0.46, 0.53, 0.72, 1],
+                    ease: [0.22, 0.8, 0.24, 1],
+                  }}
+                  style={{
+                    background:
+                      "linear-gradient(90deg, transparent 0%, rgba(132,216,255,.45) 24%, rgba(255,244,218,.98) 50%, rgba(255,204,132,.48) 76%, transparent 100%)",
+                    boxShadow: "0 0 22px rgba(255, 224, 168, 0.65)",
+                  }}
+                />
+              )}
+
+              {/* Tactile 3D SOFALUD Modular Matrix Emblem */}
+              <motion.div
+                className="relative h-[144px] w-[144px]"
+                initial={
+                  reduced
+                    ? false
+                    : { opacity: 0, scale: 0.86, filter: "blur(10px)" }
+                }
+                animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+                transition={
+                  reduced
+                    ? { duration: 0 }
+                    : { duration: 0.82, delay: 0.1, ease: [0.18, 0.84, 0.24, 1] }
+                }
+              >
+                <img
+                  src={sofaludEmblemUrl}
+                  alt="SOFALUD"
+                  width={144}
+                  height={144}
+                  draggable={false}
+                  className="h-full w-full select-none object-contain"
+                  style={{
+                    filter:
+                      "drop-shadow(0 16px 36px rgba(0,0,0,.72)) drop-shadow(0 0 28px rgba(108,198,255,.38))",
+                  }}
+                />
+                {/* Living sapphire-orb luminance pulse aligned with top-right glass lens */}
+                {!reduced && (
+                  <motion.span
+                    className="pointer-events-none absolute right-[17%] top-[17%] h-[44px] w-[44px] rounded-full"
+                    animate={{
+                      opacity: [0.42, 0.88, 0.52],
+                      scale: [0.94, 1.12, 0.96],
+                    }}
+                    transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+                    style={{
+                      background:
+                        "radial-gradient(circle, rgba(230,252,255,.78) 0%, rgba(96,204,255,.36) 52%, transparent 76%)",
+                      mixBlendMode: "screen",
+                    }}
+                  />
+                )}
+              </motion.div>
+            </div>
+
+            <motion.div
+              initial={reduced ? false : { opacity: 0, y: 10, letterSpacing: "0.54em" }}
+              animate={{ opacity: 1, y: 0, letterSpacing: "0.42em" }}
+              transition={
+                reduced
+                  ? { duration: 0 }
+                  : { duration: 0.92, delay: 0.22, ease: [0.2, 0.8, 0.2, 1] }
+              }
+              className="pl-[0.42em] text-[46px] font-light text-white"
+              style={{
+                textShadow:
+                  "0 2px 22px rgba(0,0,0,.65), 0 0 28px rgba(255,228,184,.26)",
+              }}
             >
-              <defs>
-                <linearGradient id="boot-ceramic" x1="18%" y1="14%" x2="84%" y2="88%">
-                  <stop offset="0%" stopColor="#ffffff" />
-                  <stop offset="65%" stopColor="#e4ecf7" />
-                  <stop offset="100%" stopColor="#bac9df" />
-                </linearGradient>
-                <radialGradient id="boot-orb" cx="46%" cy="42%" r="54%">
-                  <stop offset="0%" stopColor="#f0fbff" />
-                  <stop offset="48%" stopColor="#7ee0ff" />
-                  <stop offset="82%" stopColor="#2c8dff" />
-                  <stop offset="100%" stopColor="#1248b8" />
-                </radialGradient>
-                <linearGradient id="boot-ti-rim" x1="15%" y1="12%" x2="85%" y2="88%">
-                  <stop offset="0%" stopColor="#9ed8ff" stopOpacity="0.85" />
-                  <stop offset="55%" stopColor="#526b8c" stopOpacity="0.55" />
-                  <stop offset="100%" stopColor="#2a3950" stopOpacity="0.7" />
-                </linearGradient>
-              </defs>
-              <rect x="18" y="18" width="40" height="40" rx="10" fill="url(#boot-ceramic)" />
-              <circle cx="90" cy="38" r="20" fill="url(#boot-orb)" stroke="#9be4ff" strokeWidth="1.5" strokeOpacity="0.8" />
-              <circle cx="38" cy="90" r="20" fill="url(#boot-ceramic)" />
-              <rect x="70" y="70" width="40" height="40" rx="10" fill="#1b2333" stroke="url(#boot-ti-rim)" strokeWidth="2.5" />
-            </svg>
-            <div className="pl-[0.42em] text-[46px] font-light tracking-[0.42em] text-white">SOFALUD</div>
-            <div className="mt-4 pl-[0.3em] text-[18px] tracking-[0.3em] text-white/50">CONSOLE SHELL</div>
+              SOFALUD
+            </motion.div>
+            <motion.div
+              initial={reduced ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={
+                reduced
+                  ? { duration: 0 }
+                  : { duration: 0.8, delay: 0.38, ease: [0.2, 0.8, 0.2, 1] }
+              }
+              className="mt-3.5 pl-[0.34em] text-[17px] tracking-[0.34em] text-white/62"
+              style={{ textShadow: "0 2px 14px rgba(0,0,0,.7)" }}
+            >
+              CONSOLE SHELL
+            </motion.div>
           </motion.div>
         </>
       )}

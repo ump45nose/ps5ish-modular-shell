@@ -7,6 +7,7 @@ import { GameSwapDialog, GameView } from "./components/GameView";
 import { ControlCenter } from "./components/ControlCenter";
 import { PowerMenu, PowerOverlay } from "./components/Power";
 import { PlatinumCelebration } from "./components/PlatinumCelebration";
+import { Ps5BootTransition } from "./components/BootParticles";
 import { PerfOverlay } from "./components/PerfOverlay";
 import { Boot } from "./screens/Boot";
 import { Setup } from "./screens/Setup";
@@ -90,13 +91,43 @@ function usePlatinumCelebrationListener() {
       const snap = getSnapshot();
       const isPreview = ev.apiNames.length === 0;
       if (!isPreview && !snap.settings.platinumCelebrate) return;
-      const game = snap.games.find((g) => g.id === ev.gameId);
+      const found = snap.games.find((g) => g.id === ev.gameId);
+      const fallbackGame: GameDto | null =
+        !found && ev.title
+          ? {
+              id: ev.gameId,
+              source: ev.platform === "epic" || ev.platform === "xbox" ? ev.platform : "steam",
+              title: ev.title,
+              genres: [],
+              installed: false,
+              canStart: false,
+              canInstall: false,
+              favorite: false,
+              playtimeSeconds: 0,
+              lastPlayedAt: null,
+              sizeBytes: null,
+              platinum: true,
+              trophyProgress: ev.totalTrophies
+                ? { unlocked: ev.totalTrophies, total: ev.totalTrophies }
+                : null,
+              media: {
+                cover: ev.cover ?? null,
+                hero: ev.cover ?? null,
+                logo: null,
+                trailer: null,
+                theme: null,
+                wallpapers: [],
+              },
+            }
+          : null;
+      const game = found ?? fallbackGame;
       if (!game) return;
       celebrate.show({
         game,
-        date: isPreview ? "白金重温" : "刚刚",
+        date: ev.platinumAt || (isPreview ? "白金重温" : "刚刚"),
         replay: isPreview,
-        totalTrophies: game.trophyProgress?.total,
+        totalTrophies: ev.totalTrophies ?? game.trophyProgress?.total,
+        tierCounts: ev.tierCounts,
       });
     });
   }, []);
@@ -138,6 +169,8 @@ function MainWindowShell() {
 
   // Boot stays mounted as a seamless top overlay until ready + intro completes/skips.
   const [bootVisible, setBootVisible] = useState(() => !previewParams.skipBoot);
+  const [bootRevealing, setBootRevealing] = useState(() => previewParams.skipBoot);
+  const [ps5TransitionActive, setPs5TransitionActive] = useState(false);
   const [route, setRoute] = useState<HistoryEntry>({ screen: "home", opts: {} });
   const initialRouteSyncedRef = useRef(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
@@ -483,7 +516,15 @@ function MainWindowShell() {
     !bootVisible && !powerOpen && !swap && !powerMode,
   );
 
+  const bootRevealStart = useCallback(() => {
+    setBootRevealing(true);
+    if (s.particles && s.motion !== "reduced") {
+      setPs5TransitionActive(true);
+    }
+  }, [s.particles, s.motion]);
+
   const bootDone = useCallback(() => {
+    setBootRevealing(true);
     setBootVisible(false);
   }, []);
 
@@ -555,6 +596,7 @@ function MainWindowShell() {
                     onBackToLibrary={cameFromLibrary ? back : undefined}
                     onActiveGameChange={setHomeGameId}
                     bootActive={bootVisible}
+                    bootRevealed={!bootVisible || bootRevealing}
                     onPower={() => {
                       sfx.open();
                       setPowerOpen(true);
@@ -654,11 +696,20 @@ function MainWindowShell() {
         </>
       )}
 
+      {/* Direct PS5 Boot-to-Main-Interface Volumetric Spotlight & Golden Bokeh Particle Wave */}
+      {ps5TransitionActive && (
+        <Ps5BootTransition
+          reduced={s.motion === "reduced"}
+          onDone={() => setPs5TransitionActive(false)}
+        />
+      )}
+
       {/* Seamless Boot & Init Overlay (mounts immediately, reveals pre-mounted Home/Setup with zero black frame) */}
       {bootVisible && (
         <Boot
           initState={initState}
           onRetryInit={() => void retryBridgeInit()}
+          onRevealStart={bootRevealStart}
           onDone={bootDone}
         />
       )}

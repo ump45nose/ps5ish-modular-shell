@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { AnimatePresence, LayoutGroup, motion, type Transition } from "motion/react";
+import { AnimatePresence, motion, type Transition } from "motion/react";
 import { Bell, FolderPlus, LayoutGrid, Play, RefreshCw } from "lucide-react";
 import { Backdrop, type VideoState } from "../components/Backdrop";
 import { TopBar, TOP_ITEMS, type TopItem } from "../components/TopBar";
 import { SmartImg } from "../components/SmartImg";
+import { LibraryPosterWall } from "../components/LibraryPosterWall";
+import { PlatinumAmbientDust, PlatinumVitrineParticles } from "../components/PlatinumParticles";
 import { TrophyIcon } from "../components/TrophyIcon";
-import { PlatformIcon } from "../components/PlatformIcon";
+import { InstallStatusIcon, PlatformIcon } from "../components/PlatformIcon";
 import { HintBar } from "../components/Glyph";
 import { Spec } from "../components/Spec";
 import { Dialog, Menu } from "../components/Dialog";
@@ -55,6 +57,7 @@ export interface HomeProps {
   onActiveGameChange?: (gameId: string | null) => void;
   onPower?: () => void;
   bootActive?: boolean;
+  bootRevealed?: boolean;
 }
 
 const ANCHOR = 96;
@@ -64,6 +67,29 @@ const BIG = 174; // 1.5x selected tile
 const GAP = 18;
 const HUB_GAP = 26;
 const HUB_SHIFT = 560;
+const HUB_VIEW_W = 1920 - ANCHOR * 2;
+const HUB_PEEK = 110;
+
+const HUB_X: number[] = [];
+let hubAcc = 0;
+for (const k of HUB) {
+  HUB_X.push(hubAcc);
+  hubAcc += HUB_W[k] + HUB_GAP;
+}
+const HUB_TOTAL_W = Math.max(0, hubAcc - HUB_GAP);
+const HUB_MAX_SCROLL = Math.max(0, HUB_TOTAL_W - HUB_VIEW_W);
+
+function computeHubScroll(prevScroll: number, targetIndex: number): number {
+  const cardLeft = HUB_X[targetIndex] ?? 0;
+  const cardRight = cardLeft + HUB_W[HUB[targetIndex]];
+  const leftMargin = targetIndex > 0 ? HUB_PEEK : 0;
+  const rightMargin = targetIndex < HUB.length - 1 ? HUB_PEEK : 0;
+  const minScroll = Math.max(0, cardRight + rightMargin - HUB_VIEW_W);
+  const maxScroll = Math.min(HUB_MAX_SCROLL, Math.max(0, cardLeft - leftMargin));
+  if (prevScroll < minScroll) return Math.min(HUB_MAX_SCROLL, minScroll);
+  if (prevScroll > maxScroll) return Math.max(0, maxScroll);
+  return prevScroll;
+}
 
 type Zone = "top" | "rail" | "actions" | "hub";
 type Tile = GameView | "library" | "cabinet";
@@ -77,6 +103,7 @@ export function Home({
   onActiveGameChange,
   onPower,
   bootActive = false,
+  bootRevealed = true,
 }: HomeProps) {
   const snapshot = useAppSnapshot();
   const { s } = useSettings();
@@ -154,6 +181,7 @@ export function Home({
   const [act, setAct] = useState(0);
   const [emptyAct, setEmptyAct] = useState(0);
   const [hub, setHub] = useState(0);
+  const [hubScroll, setHubScroll] = useState(0);
   const [stage, setStage] = useState<Stage>("image");
   const [wantVideo, setWantVideo] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -196,9 +224,37 @@ export function Home({
   const inHub = zone === "hub";
   const hideUi = immersive || theater;
 
+  // Authentic PS5 Boot-to-Home staggered tile rail & hero bloom staging (clears once settled).
+  const [bootStaging, setBootStaging] = useState(() => !bootRevealed);
+  useEffect(() => {
+    if (!bootRevealed) {
+      setBootStaging(true);
+      return;
+    }
+    if (!bootStaging) return;
+    if (reduced) {
+      setBootStaging(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setBootStaging(false), 1320);
+    return () => window.clearTimeout(timer);
+  }, [bootRevealed, bootStaging, reduced]);
+  const stageEntrance = bootStaging && !reduced;
+
   useEffect(() => {
     onActiveGameChange?.(game?.id ?? null);
   }, [game?.id, onActiveGameChange]);
+
+  useEffect(() => {
+    setHub(0);
+    setHubScroll(0);
+  }, [game?.id]);
+
+  const setHubFocus = useCallback((next: number) => {
+    const clamped = Math.max(0, Math.min(HUB.length - 1, next));
+    setHub(clamped);
+    setHubScroll((prev) => computeHubScroll(prev, clamped));
+  }, []);
 
   // Actions row: Play (or Resume + Close) + icon-only Config + icon-only Notes + Trophy card (if available)
   const actions = useMemo(() => {
@@ -800,8 +856,8 @@ export function Home({
         return;
       }
       if (zone === "hub") {
-        if (a === "left") hub > 0 ? (sfx.move("left"), setHub(hub - 1)) : sfx.edge();
-        if (a === "right") hub < HUB.length - 1 ? (sfx.move("right"), setHub(hub + 1)) : sfx.edge();
+        if (a === "left") hub > 0 ? (sfx.move("left"), setHubFocus(hub - 1)) : sfx.edge();
+        if (a === "right") hub < HUB.length - 1 ? (sfx.move("right"), setHubFocus(hub + 1)) : sfx.edge();
         if (a === "up" || a === "back") {
           sfx.back();
           setZone("actions");
@@ -813,14 +869,6 @@ export function Home({
   );
 
   const tileX = (i: number) => ANCHOR + (i - idx) * (SMALL + GAP) + (i > idx ? BIG - SMALL : 0);
-
-  let hubLeft = 0;
-  const hubX = HUB.map((k) => {
-    const x = hubLeft;
-    hubLeft += HUB_W[k] + HUB_GAP;
-    return x;
-  });
-  const hubShift = Math.max(0, hubX[hub] + HUB_W[HUB[hub]] - (1920 - ANCHOR * 2));
 
   const bgImages = game
     ? slideshow && !wantVideo && slideWallpapers.length > 0
@@ -847,21 +895,43 @@ export function Home({
 
   return (
     <div
-      className="absolute inset-0"
+      className="absolute inset-0 bg-[#0b0e16]"
       style={accent ? ({ ["--glow" as string]: accent } as CSSProperties) : undefined}
     >
-      <Backdrop
-        images={bgImages}
-        video={game?.media.trailer ?? null}
-        playVideo={wantVideo && Boolean(game) && !bootActive}
-        muted={!trailerAudible}
-        onVideo={onVideo}
-        onProgress={setProgress}
-        blur={inHub ? 26 : 0}
-        dim={inHub ? 0.42 : gallery !== null ? 0.6 : 0}
-        vignette={theater ? "none" : "home"}
-        tint={tint}
-      />
+      <div
+        className="absolute inset-0"
+        style={
+          stageEntrance
+            ? {
+                opacity: bootRevealed ? 1 : 0.44,
+                transform: bootRevealed ? "scale(1)" : "scale(1.045)",
+                filter: bootRevealed ? "brightness(1)" : "brightness(0.72)",
+                transition:
+                  "opacity 860ms cubic-bezier(0.22, 0.8, 0.24, 1) 40ms, transform 940ms cubic-bezier(0.22, 0.8, 0.24, 1) 40ms, filter 860ms ease 40ms",
+              }
+            : undefined
+        }
+      >
+        <Backdrop
+          images={bgImages}
+          video={game?.media.trailer ?? null}
+          playVideo={wantVideo && Boolean(game) && !bootActive}
+          muted={!trailerAudible}
+          onVideo={onVideo}
+          onProgress={setProgress}
+          blur={inHub ? 26 : 0}
+          dim={inHub ? 0.42 : gallery !== null ? 0.6 : 0}
+          vignette={theater ? "none" : "home"}
+          tint={tint}
+        />
+      </div>
+
+      {/* Plan A dense tilted game-cover poster wall exclusively when focusing the Library tile */}
+      <AnimatePresence>
+        {tile === "library" && !hideUi && (
+          <LibraryPosterWall key="home-library-wall" games={visibleGames} reduced={reduced} />
+        )}
+      </AnimatePresence>
 
       {/* Dynamic per-game color wash */}
       {accent && !hideUi && (
@@ -870,20 +940,34 @@ export function Home({
           style={{
             background:
               "radial-gradient(80% 60% at 10% 100%, color-mix(in srgb, var(--glow) 22%, transparent), transparent 70%)",
-            transition: "background 600ms",
+            opacity: stageEntrance && !bootRevealed ? 0 : 1,
+            transition: "background 600ms, opacity 680ms ease 180ms",
           }}
         />
       )}
-      {(plat || tile === "cabinet") && !hideUi && <PlatinumDust />}
+      {(plat || tile === "cabinet") && !hideUi && s.particles && <PlatinumAmbientDust reduced={reduced} />}
 
-      <TopBar
-        focus={zone === "top" ? TOP_ITEMS[topIdx] : null}
-        activeSection="games"
-        visible={!hideUi && !inHub}
-        recoveryPendingCount={recoveryPendingCount}
-        onPick={pickTop}
-        confirmPulse={topPulse}
-      />
+      <div
+        style={
+          stageEntrance
+            ? {
+                opacity: bootRevealed ? 1 : 0,
+                transform: bootRevealed ? "translateY(0)" : "translateY(-10px)",
+                transition:
+                  "opacity 480ms cubic-bezier(0.2, 0.8, 0.2, 1) 180ms, transform 480ms cubic-bezier(0.2, 0.8, 0.2, 1) 180ms",
+              }
+            : undefined
+        }
+      >
+        <TopBar
+          focus={zone === "top" ? TOP_ITEMS[topIdx] : null}
+          activeSection="games"
+          visible={!hideUi && !inHub}
+          recoveryPendingCount={recoveryPendingCount}
+          onPick={pickTop}
+          confirmPulse={topPulse}
+        />
+      </div>
 
       {/* Main vertical viewport (slides up smoothly into Game Hub) */}
       <div
@@ -927,6 +1011,22 @@ export function Home({
                   ["--r" as string]: selected ? "22px" : "18px",
                 }}
               >
+                <div
+                  className="relative h-full w-full"
+                  style={
+                    stageEntrance
+                      ? {
+                          opacity: bootRevealed ? 1 : 0,
+                          transform: bootRevealed
+                            ? "translate3d(0, 0, 0) scale(1)"
+                            : "translate3d(38px, -10px, 0) scale(0.68)",
+                          transition:
+                            "opacity 440ms cubic-bezier(0.16, 0.88, 0.24, 1), transform 520ms cubic-bezier(0.16, 0.88, 0.24, 1)",
+                          transitionDelay: `${95 + Math.min(Math.max(0, i - idx), 11) * 38}ms`,
+                        }
+                      : undefined
+                  }
+                >
                 {selected && accent && <span className="game-halo" />}
                 <div
                   key={selected ? popKey : undefined}
@@ -954,10 +1054,46 @@ export function Home({
                       </div>
                     ) : (
                       <div
-                        className="flex h-full w-full items-center justify-center"
-                        style={{ background: "radial-gradient(circle at 50% 35%, #46629a, #141d33 75%)" }}
+                        className="relative flex h-full w-full items-center justify-center overflow-hidden"
+                        style={{
+                          background:
+                            "radial-gradient(82% 72% at 50% 34%, #325596 0%, #162442 58%, #0b1224 100%)",
+                        }}
                       >
-                        <TrophyIcon tier="platinum" size={selected ? 92 : 62} glow />
+                        {/* Overhead soft sapphire studio bloom */}
+                        <motion.div
+                          className="pointer-events-none absolute inset-0"
+                          animate={
+                            selected && !reduced
+                              ? { opacity: [0.55, 0.95, 0.55], scale: [0.96, 1.06, 0.96] }
+                              : { opacity: selected ? 0.8 : 0.35, scale: 1 }
+                          }
+                          transition={{ duration: 3.8, repeat: Infinity, ease: "easeInOut" }}
+                          style={{
+                            background:
+                              "radial-gradient(58% 58% at 50% 40%, rgba(118,208,255,.36) 0%, rgba(68,142,245,.12) 52%, transparent 78%)",
+                          }}
+                        />
+                        {selected && s.particles && (
+                          <PlatinumVitrineParticles density="tile" reduced={reduced} />
+                        )}
+                        <motion.div
+                          className="relative z-10 will-change-transform"
+                          animate={selected && !reduced ? { y: [0, -4.5, 0] } : { y: 0 }}
+                          transition={{ duration: 3.6, repeat: Infinity, ease: "easeInOut" }}
+                        >
+                          <TrophyIcon tier="platinum" size={selected ? 96 : 64} glow />
+                        </motion.div>
+                        {/* Subtle pedestal reflection floor arc */}
+                        <span
+                          className="pointer-events-none absolute bottom-[12%] h-[14px] w-[58%] rounded-[50%] transition-opacity duration-300"
+                          style={{
+                            opacity: selected ? 0.82 : 0.38,
+                            background:
+                              "radial-gradient(ellipse at 50% 50%, rgba(168,224,255,.68), rgba(88,162,245,.18) 56%, transparent 78%)",
+                            filter: "blur(1.5px)",
+                          }}
+                        />
                       </div>
                     )}
                     {g && g.id === runningId && (
@@ -980,11 +1116,24 @@ export function Home({
                   </div>
                   {selected && zone === "rail" && <span className={`focus-ring ${tp ? "platinum" : ""}`} />}
                 </div>
+                </div>
               </div>
             );
           })}
 
           {/* Active tile title beside the enlarged tile */}
+          <div
+            style={
+              stageEntrance
+                ? {
+                    opacity: bootRevealed ? 1 : 0,
+                    transform: bootRevealed ? "translateX(0)" : "translateX(14px)",
+                    transition:
+                      "opacity 460ms cubic-bezier(0.2, 0.8, 0.2, 1) 220ms, transform 460ms cubic-bezier(0.2, 0.8, 0.2, 1) 220ms",
+                  }
+                : undefined
+            }
+          >
           <AnimatePresence mode="wait">
             <motion.div
               key={game?.id ?? String(tile)}
@@ -999,13 +1148,21 @@ export function Home({
                 {game ? game.title : tile === "library" ? "游戏库" : "奖杯柜"}
                 {plat && <TrophyIcon tier="platinum" size={26} glow />}
               </div>
-              <div className="mt-1 flex items-center gap-2 text-[16px] text-white/65">
+              <div className="mt-1.5 flex items-center gap-2.5 text-[16px] text-white/65">
                 {game ? (
                   <>
-                    <span>
-                      {isRunning ? "运行中" : plat ? "白金达成" : game.installed ? "已安装" : "未安装"} ·
-                    </span>
-                    <PlatformIcon source={game.source} size={16} className="text-white/80" />
+                    {isRunning ? (
+                      <>
+                        <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                          运行中
+                        </span>
+                        <span className="text-white/30">·</span>
+                      </>
+                    ) : (
+                      <InstallStatusIcon installed={game.installed} size={16} className="text-white/75" />
+                    )}
+                    <PlatformIcon source={game.source} size={17} className="text-white/85" />
                   </>
                 ) : tile === "library" ? (
                   `全部 ${visibleGames.length} 款游戏`
@@ -1015,12 +1172,30 @@ export function Home({
               </div>
             </motion.div>
           </AnimatePresence>
+          </div>
           <Spec style={{ left: ANCHOR, top: TOP - 30 }}>
             锚点 x=96 · 选中 174px (1.5×) · 普通 116px · 间距 18
           </Spec>
         </div>
 
         {/* Main Hero Info / Previews / Empty Library */}
+        <div
+          className={
+            stageEntrance
+              ? "pointer-events-none absolute inset-0 [&>*]:pointer-events-auto"
+              : "contents"
+          }
+          style={
+            stageEntrance
+              ? {
+                  opacity: bootRevealed ? 1 : 0,
+                  transform: bootRevealed ? "translateY(0)" : "translateY(18px)",
+                  transition:
+                    "opacity 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 250ms, transform 540ms cubic-bezier(0.2, 0.8, 0.2, 1) 250ms",
+                }
+              : undefined
+          }
+        >
         {emptyLibrary ? (
           <div className="absolute left-[96px] top-[460px] max-w-[780px]">
             <div className="text-[52px] font-light leading-tight text-white">尚未扫描到游戏</div>
@@ -1080,6 +1255,7 @@ export function Home({
         ) : (
           <LibraryPreview games={visibleGames} />
         )}
+        </div>
 
         {/* Game Hub row below the fold */}
         {game && (
@@ -1098,40 +1274,60 @@ export function Home({
               <span className="text-white/40">·</span>
               <span>奖杯、预告与更多内容</span>
             </div>
-            <LayoutGroup id={`home-hub-${game.id}`}>
-              <motion.div
-                className="relative h-[340px]"
-                animate={{ x: -hubShift }}
+            <motion.div
+              data-hub-strip
+              className="relative h-[340px]"
+              animate={{ x: -hubScroll }}
+              transition={railSpring}
+            >
+              {HUB.map((k, i) => (
+                <HubCard
+                  key={k}
+                  kind={k}
+                  game={game}
+                  x={HUB_X[i]}
+                  w={HUB_W[k]}
+                  focused={inHub && hub === i}
+                  musicOn={musicOn && !bootActive && !isRunning}
+                  activeTrackIndex={activeTrackIndex}
+                  trophySet={trophyCache[game.id]}
+                  archive={archiveCache[game.id]}
+                  captures={capturesCache[game.id]}
+                  news={newsCache[game.id]}
+                  newsLoading={Boolean(newsLoading[game.id])}
+                  newsError={newsError[game.id]}
+                  dlc={dlcCache[game.id]}
+                  dlcLoading={Boolean(dlcLoading[game.id])}
+                  dlcError={dlcError[game.id]}
+                  onClick={() => {
+                    setZone("hub");
+                    setHubFocus(i);
+                    hubRun(k);
+                  }}
+                />
+              ))}
+              <motion.span
+                data-hub-focus-ring
+                className="focus-ring"
+                initial={false}
+                animate={{
+                  x: HUB_X[hub] - 8,
+                  y: inHub && !reduced ? -12 : -8,
+                  width: HUB_W[HUB[hub]] + 16,
+                  height: 340 + 16,
+                  opacity: inHub ? 1 : 0,
+                }}
                 transition={railSpring}
-              >
-                {HUB.map((k, i) => (
-                  <HubCard
-                    key={k}
-                    kind={k}
-                    game={game}
-                    x={hubX[i]}
-                    w={HUB_W[k]}
-                    focused={inHub && hub === i}
-                    musicOn={musicOn && !bootActive && !isRunning}
-                    activeTrackIndex={activeTrackIndex}
-                    trophySet={trophyCache[game.id]}
-                    archive={archiveCache[game.id]}
-                    captures={capturesCache[game.id]}
-                    news={newsCache[game.id]}
-                    newsLoading={Boolean(newsLoading[game.id])}
-                    newsError={newsError[game.id]}
-                    dlc={dlcCache[game.id]}
-                    dlcLoading={Boolean(dlcLoading[game.id])}
-                    dlcError={dlcError[game.id]}
-                    onClick={() => {
-                      setZone("hub");
-                      setHub(i);
-                      hubRun(k);
-                    }}
-                  />
-                ))}
-              </motion.div>
-            </LayoutGroup>
+                style={{
+                  left: 0,
+                  top: 0,
+                  right: "auto",
+                  bottom: "auto",
+                  zIndex: 4,
+                  borderRadius: 30,
+                }}
+              />
+            </motion.div>
           </div>
         )}
       </div>
@@ -1431,40 +1627,6 @@ function FallbackCover({ g }: { g: GameView }) {
       style={{ background: "linear-gradient(150deg,#3a4a6b,#151b2b)" }}
     >
       {g.title}
-    </div>
-  );
-}
-
-/** Slow platinum motes drifting over the background of completed games. */
-function PlatinumDust() {
-  const motes = useMemo(
-    () =>
-      Array.from({ length: 26 }, (_, i) => ({
-        x: 4 + ((i * 37.7) % 92),
-        d: 9 + (i % 7) * 1.6,
-        delay: -((i * 1.9) % 14),
-        s: 1.5 + (i % 3),
-      })),
-    [],
-  );
-  return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      {motes.map((m, i) => (
-        <span
-          key={i}
-          className="absolute rounded-full"
-          style={{
-            left: `${m.x}%`,
-            bottom: -10,
-            width: m.s,
-            height: m.s,
-            background: "#e6efff",
-            opacity: 0.55,
-            boxShadow: "0 0 10px #a9c4ef",
-            animation: `rise ${m.d}s linear ${m.delay}s infinite`,
-          }}
-        />
-      ))}
     </div>
   );
 }

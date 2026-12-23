@@ -18,8 +18,12 @@ if (!cssFile || !jsFile) {
   throw new Error(`Missing dist assets in ${DIST_DIR}/assets`);
 }
 
-const css = fs.readFileSync(path.join(DIST_DIR, "assets", cssFile), "utf8");
-const js = fs.readFileSync(path.join(DIST_DIR, "assets", jsFile), "utf8");
+const css = fs
+  .readFileSync(path.join(DIST_DIR, "assets", cssFile), "utf8")
+  .replaceAll("/assets/", "../../console/ui/dist/assets/");
+const js = fs
+  .readFileSync(path.join(DIST_DIR, "assets", jsFile), "utf8")
+  .replace(/([`"'])\/assets\//g, "$1../../console/ui/dist/assets/");
 const assets = JSON.parse(fs.readFileSync(ASSETS_PATH, "utf8"));
 const dlcSamples = DLC_ART_PATH && fs.existsSync(DLC_ART_PATH)
   ? JSON.parse(fs.readFileSync(DLC_ART_PATH, "utf8"))

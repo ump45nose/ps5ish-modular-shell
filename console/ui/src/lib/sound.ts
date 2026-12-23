@@ -106,7 +106,16 @@ function air(opts: { from: number; to: number; dur: number; gain: number; at?: n
   s.stop(t + opts.dur + 0.05);
 }
 
-function bell(f: number, at = 0, gain = 0.05, dur = 1.4, pan = 0, wet = 0.5) {
+function bell(
+  f: number,
+  at = 0,
+  gain = 0.05,
+  dur = 1.4,
+  pan = 0,
+  wet = 0.5,
+  ratio = 3.5,
+  modIndex = 2.2,
+) {
   const c = ctx!;
   const t = c.currentTime + at;
   const car = c.createOscillator();
@@ -114,12 +123,12 @@ function bell(f: number, at = 0, gain = 0.05, dur = 1.4, pan = 0, wet = 0.5) {
   const mg = c.createGain();
   const g = c.createGain();
   car.frequency.value = f;
-  mod.frequency.value = f * 3.5;
-  mg.gain.setValueAtTime(f * 2.2, t);
-  mg.gain.exponentialRampToValueAtTime(f * 0.05, t + dur * 0.7);
+  mod.frequency.value = f * ratio;
+  mg.gain.setValueAtTime(f * modIndex, t);
+  mg.gain.exponentialRampToValueAtTime(f * 0.04, t + dur * 0.72);
   mod.connect(mg).connect(car.frequency);
   g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(gain, t + 0.005);
+  g.gain.linearRampToValueAtTime(gain, t + 0.004);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   car.connect(g).connect(out(pan, wet));
   car.start(t);
@@ -190,42 +199,144 @@ export const sfx = {
     air({ from: 350, to: 2600, dur: 0.3, gain: 0.05, type: "lowpass", q: 0.7 });
     tone({ f: 660, to: 990, dur: 0.35, gain: 0.02, attack: 0.08, wet: 0.35 });
   },
-  trophy() {
+  trophy(tier: "bronze" | "silver" | "gold" | "platinum" = "bronze") {
     if (!live()) return;
-    bell(1046, 0, 0.05, 1.3, -0.15);
-    bell(1568, 0.09, 0.04, 1.5, 0.15);
-    bell(2093, 0.18, 0.025, 1.6, 0);
+    if (tier === "platinum") {
+      sfx.platinum();
+      return;
+    }
+    if (tier === "bronze") {
+      // Warm forged copper-bronze: crisp 2-note fifth chime (~0.85s, non-intrusive)
+      tone({ f: 440, type: "triangle", dur: 0.36, gain: 0.032, attack: 0.006, wet: 0.24 });
+      bell(880, 0, 0.05, 0.72, -0.14, 0.34, 2.76, 1.72);
+      bell(1318.5, 0.085, 0.046, 0.85, 0.14, 0.4, 2.76, 1.62);
+      air({ from: 1800, to: 4200, dur: 0.15, gain: 0.022, at: 0.015, q: 1.4, wet: 0.24 });
+      return;
+    }
+    if (tier === "silver") {
+      // Sleek brushed sterling: luminous 3-note crystalline chime (~1.15s)
+      tone({ f: 493.88, type: "sine", dur: 0.56, gain: 0.028, attack: 0.01, wet: 0.4 });
+      bell(987.77, 0, 0.046, 0.92, -0.22, 0.46, 3.5, 2.1);
+      bell(1479.98, 0.08, 0.047, 1.05, 0.04, 0.5, 3.5, 2.25);
+      bell(1975.53, 0.16, 0.043, 1.2, 0.24, 0.56, 3.5, 2.4);
+      air({ from: 3200, to: 8600, dur: 0.36, gain: 0.026, at: 0.07, type: "highpass", q: 0.8, wet: 0.52 });
+      return;
+    }
+    // Gold: triumphant imperial fanfare with warm velvet chord bloom & 4-note arpeggio (~1.65s)
+    const c = ctx!;
+    const t = c.currentTime;
+    const lp = c.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(460, t);
+    lp.frequency.exponentialRampToValueAtTime(2400, t + 0.65);
+    const padGain = c.createGain();
+    padGain.gain.setValueAtTime(0, t);
+    padGain.gain.linearRampToValueAtTime(0.042, t + 0.2);
+    padGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.55);
+    lp.connect(padGain).connect(out(0, 0.52));
+    [293.66, 440, 587.33].forEach((f, idx) => {
+      const o = c.createOscillator();
+      o.type = idx === 1 ? "triangle" : "sine";
+      o.frequency.value = f;
+      o.detune.value = (idx - 1) * 5;
+      o.connect(lp);
+      o.start(t);
+      o.stop(t + 1.6);
+    });
+    bell(1174.66, 0, 0.052, 1.1, -0.26, 0.52, 3.0, 2.2);
+    bell(1479.98, 0.08, 0.052, 1.2, 0.18, 0.55, 3.0, 2.3);
+    bell(1760.0, 0.16, 0.049, 1.35, -0.14, 0.58, 3.25, 2.4);
+    bell(2349.32, 0.24, 0.047, 1.6, 0.24, 0.64, 3.5, 2.6);
+    air({ from: 4200, to: 10500, dur: 0.72, gain: 0.028, at: 0.14, type: "highpass", q: 0.6, wet: 0.6 });
   },
   platinum() {
     if (!live()) return;
     const c = ctx!;
     const t = c.currentTime;
+    // Act 0-1 (0.00s): Deep sapphire sub-impact & anamorphic air swell
+    tone({ f: 104, to: 65.4, type: "sine", dur: 1.45, gain: 0.072, attack: 0.024, wet: 0.36 });
+    air({ from: 900, to: 8800, dur: 0.68, gain: 0.034, at: 0.06, type: "bandpass", q: 0.9, wet: 0.56 });
+    // Act 2 (0.20s): Sweeping cathedral crystalline pad (Cmaj9 voicing)
     const lp = c.createBiquadFilter();
     lp.type = "lowpass";
+    lp.Q.value = 1.6;
     lp.frequency.setValueAtTime(200, t);
-    lp.frequency.exponentialRampToValueAtTime(2400, t + 2.2);
+    lp.frequency.exponentialRampToValueAtTime(3400, t + 1.75);
+    lp.frequency.exponentialRampToValueAtTime(1150, t + 4.1);
     const g = c.createGain();
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.06, t + 1.2);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 4.2);
-    lp.connect(g).connect(out(0, 0.6));
-    [130.8, 196, 261.6, 329.6].forEach((f, i) => {
+    g.gain.linearRampToValueAtTime(0.068, t + 0.82);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 4.25);
+    lp.connect(g).connect(out(0, 0.68));
+    [130.81, 196.0, 261.63, 329.63, 493.88].forEach((f, i) => {
       const o = c.createOscillator();
       o.type = i % 2 ? "triangle" : "sawtooth";
       o.frequency.value = f;
-      o.detune.value = (i - 1.5) * 7;
+      o.detune.value = (i - 2) * 6;
       o.connect(lp);
       o.start(t);
-      o.stop(t + 4.3);
+      o.stop(t + 4.35);
     });
-    [1046, 1318, 1568, 2093, 2637, 3136].forEach((f, i) => bell(f, 0.35 + i * 0.11, 0.045, 1.8, (i % 2 ? 0.25 : -0.25), 0.6));
-    air({ from: 6000, to: 12000, dur: 2.4, gain: 0.025, at: 1.0, type: "highpass", q: 0.5, wet: 0.8 });
+    // Act 2 (0.24s): Cascading 7-note diamond chime ladder synced with shockwave & spark burst
+    const ladder = [1046.5, 1318.51, 1567.98, 1975.53, 2093.0, 2637.02, 3135.96];
+    ladder.forEach((f, i) =>
+      bell(
+        f,
+        0.24 + i * 0.1,
+        i === ladder.length - 1 ? 0.054 : 0.045,
+        i === ladder.length - 1 ? 2.45 : 1.75,
+        (i % 2 ? 0.32 : -0.32) * (0.6 + i * 0.06),
+        0.68,
+        3.5,
+        2.5,
+      ),
+    );
+    // Act 3 (1.04s): Celestial diamond starlight shimmer synced with game title reveal
+    bell(4186.01, 1.04, 0.024, 2.3, 0, 0.78, 4.0, 1.8);
+    air({ from: 6000, to: 13500, dur: 2.35, gain: 0.028, at: 0.8, type: "highpass", q: 0.5, wet: 0.8 });
   },
   boot() {
     if (!live()) return;
-    [392, 587, 784].forEach((f, i) => tone({ f, dur: 2.2, gain: 0.03, attack: 0.5, at: i * 0.18, wet: 0.6 }));
-    bell(1175, 0.7, 0.035, 2.2, 0, 0.7);
-    air({ from: 300, to: 4000, dur: 1.4, gain: 0.03, type: "lowpass", q: 0.6, wet: 0.5 });
+    const c = ctx!;
+    const t = c.currentTime;
+    // Deep oceanic sub-pulse & silky intake breath
+    tone({ f: 98.0, to: 73.42, type: "sine", dur: 2.35, gain: 0.048, attack: 0.24, wet: 0.45 });
+    air({ from: 420, to: 5400, dur: 1.35, gain: 0.024, at: 0.05, type: "bandpass", q: 0.85, wet: 0.58 });
+    // Ethereal PS5-style Gmaj9 stereo pad swell
+    const lp = c.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.Q.value = 1.25;
+    lp.frequency.setValueAtTime(240, t);
+    lp.frequency.exponentialRampToValueAtTime(2350, t + 1.15);
+    lp.frequency.exponentialRampToValueAtTime(860, t + 2.85);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.052, t + 0.72);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.95);
+    lp.connect(g).connect(out(0, 0.66));
+    [196.0, 293.66, 369.99, 440.0, 587.33].forEach((f, i) => {
+      const o = c.createOscillator();
+      o.type = i % 2 === 0 ? "sine" : "triangle";
+      o.frequency.value = f;
+      o.detune.value = (i - 2) * 5.5;
+      o.connect(lp);
+      o.start(t);
+      o.stop(t + 3.05);
+    });
+    // Crystalline champagne-gold bell bloom on emblem ignition
+    bell(1174.66, 0.52, 0.034, 2.1, -0.18, 0.68, 3.5, 1.9);
+    bell(1479.98, 0.64, 0.03, 2.25, 0.18, 0.72, 3.5, 2.0);
+    bell(1760.0, 0.78, 0.026, 2.4, 0, 0.76, 4.0, 1.7);
+    air({ from: 4800, to: 11200, dur: 1.85, gain: 0.018, at: 0.58, type: "highpass", q: 0.55, wet: 0.78 });
+  },
+  bootReveal() {
+    if (!live()) return;
+    // Stereo left-to-right PS5 particle wave whoosh + cascading golden stardust shimmer
+    air({ from: 680, to: 4800, dur: 0.52, gain: 0.032, pan: -0.28, type: "bandpass", q: 0.9, wet: 0.55 });
+    air({ from: 2600, to: 10800, dur: 0.92, gain: 0.024, at: 0.08, pan: 0.26, type: "highpass", q: 0.65, wet: 0.74 });
+    [1567.98, 1975.53, 2349.32, 2959.96].forEach((f, i) =>
+      bell(f, 0.04 + i * 0.065, 0.022 - i * 0.003, 1.35, -0.24 + i * 0.16, 0.72, 3.5, 1.65),
+    );
   },
 };
 
