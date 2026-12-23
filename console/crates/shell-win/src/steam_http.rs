@@ -723,7 +723,12 @@ impl SteamApi for SteamHttpClient {
             valid_app_id(app)?;
             // Use the authenticated React SSR achievements page (?l=schinese) instead of
             // deprecated ?xml=1, which ignores steamLoginSecure on private game details.
-            community_response(self.current_client()?, &format!("https://steamcommunity.com/profiles/{id}/achievements/{app}?l=schinese"), cookie).await
+            community_response(
+                self.current_client()?,
+                &format!("https://steamcommunity.com/profiles/{id}/achievements/{app}?l=schinese"),
+                cookie,
+            )
+            .await
         })
     }
     fn fetch_avatar<'a>(&'a self, id: &'a str, value: &'a str) -> PortFuture<'a, AssetDescriptor> {

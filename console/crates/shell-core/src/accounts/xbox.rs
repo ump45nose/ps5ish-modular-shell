@@ -200,10 +200,7 @@ pub fn parse_xbox_achievements(bytes: &[u8]) -> Result<Vec<TrophyItem>, CoreErro
                         None
                     },
                     global_percent: percent,
-                    icon_url: icon
-                        .map(|i| optional(i, "url"))
-                        .transpose()?
-                        .flatten(),
+                    icon_url: icon.map(|i| optional(i, "url")).transpose()?.flatten(),
                 })
             })
             .collect::<Result<_, CoreError>>()?,

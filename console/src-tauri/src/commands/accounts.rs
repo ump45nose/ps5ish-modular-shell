@@ -731,11 +731,9 @@ fn sync(app: &tauri::AppHandle, generation: u64) -> Result<(), IpcError> {
                 .join("trophies")
                 .join(&id)
                 .join(format!("{}.json", g.app_id));
-            let cached_counts = shell_core::storage_io::load_document::<shell_core::trophies::TrophyCache>(
-                fs,
-                &cache_path,
-                1,
-            )
+            let cached_counts = shell_core::storage_io::load_document::<
+                shell_core::trophies::TrophyCache,
+            >(fs, &cache_path, 1)
             .ok()
             .and_then(|doc| match doc {
                 shell_core::storage_io::LoadedDocument::Loaded { value, .. }
@@ -803,8 +801,8 @@ fn sync(app: &tauri::AppHandle, generation: u64) -> Result<(), IpcError> {
                 };
                 let game_id = shell_core::ids::GameId(format!("steam:{}", game.app_id));
                 let trophies = app.state::<super::trophies::TrophyRuntime>();
-                let mut res = tauri::async_runtime::block_on(
-                    trophies.0.get_game_with_session_expected(
+                let mut res =
+                    tauri::async_runtime::block_on(trophies.0.get_game_with_session_expected(
                         &session_fs,
                         api,
                         platform.ports.clock.as_ref(),
@@ -815,8 +813,7 @@ fn sync(app: &tauri::AppHandle, generation: u64) -> Result<(), IpcError> {
                         *force_refresh,
                         Some(cookie),
                         game.trophy_unlocked,
-                    ),
-                );
+                    ));
                 for backoff_ms in [1500u64, 3000u64] {
                     match res {
                         Err(ref err)

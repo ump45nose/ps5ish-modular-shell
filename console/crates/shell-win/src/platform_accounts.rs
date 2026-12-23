@@ -366,11 +366,7 @@ impl PlatformAccountClient {
         let refresh = optional_field(&v, "refresh_token").or(fallback_refresh);
         self.xbox_tokens(access, refresh).await
     }
-    async fn xbox_tokens(
-        &self,
-        access: &str,
-        refresh: Option<&str>,
-    ) -> Result<Value, CoreError> {
+    async fn xbox_tokens(&self, access: &str, refresh: Option<&str>) -> Result<Value, CoreError> {
         let xbl = bytes(body(self.0.post("https://user.auth.xboxlive.com/user/authenticate"), json!({"Properties":{"AuthMethod":"RPS","SiteName":"user.auth.xboxlive.com","RpsTicket":access},"RelyingParty":"http://auth.xboxlive.com","TokenType":"JWT"})), LIMIT).await?;
         let xbl = accounts::parse_xbox_auth_response(&xbl)?;
         let xsts = bytes(body(self.0.post("https://xsts.auth.xboxlive.com/xsts/authorize"), json!({"Properties":{"SandboxId":"RETAIL","UserTokens":[xbl.token]},"RelyingParty":"http://xboxlive.com","TokenType":"JWT"})), LIMIT).await?;
@@ -836,8 +832,10 @@ impl PlatformAccountClient {
                         json!({"sandboxId":namespace,"locale":"zh-CN"}),
                     )
                     .await?;
-                let Some(record) =
-                    epic_graphql_data(&defs, "/data/Achievement/productAchievementsRecordBySandbox")?
+                let Some(record) = epic_graphql_data(
+                    &defs,
+                    "/data/Achievement/productAchievementsRecordBySandbox",
+                )?
                 else {
                     return Err(fail(ErrorCode::NotFound));
                 };
@@ -1150,8 +1148,8 @@ mod tests {
             "account_id": "2535408657416137",
             "expires_at": "2020-01-01T00:00:00Z"
         });
-        let err = futures_test_block_on(client.renew(AccountProvider::Xbox, &expired_xbox))
-            .unwrap_err();
+        let err =
+            futures_test_block_on(client.renew(AccountProvider::Xbox, &expired_xbox)).unwrap_err();
         assert_eq!(err.code, ErrorCode::AccessDenied);
     }
     #[test]
@@ -1175,20 +1173,24 @@ mod tests {
             "data": {"Achievement": {"productAchievementsRecordBySandbox": null}}
         });
         assert_eq!(
-            epic_graphql_data(&auth_err, "/data/Achievement/productAchievementsRecordBySandbox")
-                .unwrap_err()
-                .code,
+            epic_graphql_data(
+                &auth_err,
+                "/data/Achievement/productAchievementsRecordBySandbox"
+            )
+            .unwrap_err()
+            .code,
             ErrorCode::AccessDenied
         );
         let not_found = json!({
             "errors": [{"message": "errors.com.epicgames.achievements.not_found"}],
             "data": {"Achievement": {"productAchievementsRecordBySandbox": null}}
         });
-        assert!(
-            epic_graphql_data(&not_found, "/data/Achievement/productAchievementsRecordBySandbox")
-                .unwrap()
-                .is_none()
-        );
+        assert!(epic_graphql_data(
+            &not_found,
+            "/data/Achievement/productAchievementsRecordBySandbox"
+        )
+        .unwrap()
+        .is_none());
         let null_data = json!({
             "data": {"PlayerAchievement": {"playerAchievementGameRecordsBySandbox": null}}
         });

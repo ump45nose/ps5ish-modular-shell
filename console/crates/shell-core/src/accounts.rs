@@ -838,11 +838,7 @@ pub fn parse_steam_achievements_ssr(bytes: &[u8]) -> Result<Vec<TrophyItem>, Cor
     }
 
     let schema = schema_data.ok_or_else(|| {
-        CoreError::new(
-            ErrorCode::NotFound,
-            "Steam game has no achievements",
-            false,
-        )
+        CoreError::new(ErrorCode::NotFound, "Steam game has no achievements", false)
     })?;
     let app_id = schema
         .get("appid")
@@ -852,11 +848,7 @@ pub fn parse_steam_achievements_ssr(bytes: &[u8]) -> Result<Vec<TrophyItem>, Cor
         .get("groups")
         .and_then(|v| v.as_array())
         .ok_or_else(|| {
-            CoreError::new(
-                ErrorCode::NotFound,
-                "Steam game has no achievements",
-                false,
-            )
+            CoreError::new(ErrorCode::NotFound, "Steam game has no achievements", false)
         })?;
     let user_map = user_data
         .and_then(|d| d.get("achievements"))
@@ -1273,7 +1265,7 @@ mod html_games_tests {
         assert_eq!(items[0].api_name, "81001");
         assert_eq!(items[0].name, "下降尘凡第一难");
         assert!(items[0].unlocked);
-        assert_eq!(items[0].unlocked_at, Some(1724153871_000));
+        assert_eq!(items[0].unlocked_at, Some(1_724_153_871_000));
         assert_eq!(items[0].tier, Tier::Bronze);
         assert_eq!(
             items[0].icon_url.as_deref(),
